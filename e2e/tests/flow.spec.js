@@ -1,0 +1,144 @@
+import { test, expect } from '@playwright/test';
+
+// כל בדיקה מתחילה כמשתמש חדש (localStorage ריק = מזהה מכשיר חדש)
+
+async function fillProfile(page) {
+  await page.goto('/');
+  await expect(page.getByText('ברוך הבא!')).toBeVisible();
+  await page.locator('#p-age').fill('23');
+  await page.locator('#p-height').fill('178');
+  await page.locator('#p-weight').fill('72');
+  await page.getByRole('radio', { name: '3–4' }).click();
+  await page.getByTestId('goal-bulk').click();
+  await page.getByRole('button', { name: 'שמירה והמשך למסך היום' }).click();
+  await expect(page.getByRole('heading', { name: 'היום', exact: true })).toBeVisible();
+}
+
+test('משתמש חדש: פרופיל, יעדים ומסך היום', async ({ page }) => {
+  await fillProfile(page);
+  await expect(page.getByTestId('kcal-now')).toHaveText('0');
+  await expect(page.getByText('מתוך 2,970 קלוריות')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'מה לאכול עכשיו?' })).toBeVisible();
+  await expect(page.getByTestId('week-count')).toHaveText('0 מתוך 4 ימי תיעוד השבוע');
+
+  await page.getByRole('link', { name: 'פרופיל' }).click();
+  await expect(page.getByTestId('targets')).toContainText('2,970');
+  await expect(page.getByTestId('targets')).toContainText('144');
+});
+
+test('הוספת המלצה, ביטול, ומחיקה מהיומן', async ({ page }) => {
+  await fillProfile(page);
+  const first = page.locator('.sugg').first();
+  const name = (await first.locator('b').innerText()).trim();
+  await first.getByRole('button', { name: /הוסף/ }).click();
+  await expect(page.getByRole('status')).toContainText(`נוסף ליומן: ${name}`);
+  await expect(page.getByTestId('log-list').locator('li')).toHaveCount(1);
+  await expect(page.getByTestId('week-count')).toHaveText('1 מתוך 4 ימי תיעוד השבוע');
+  expect(Number((await page.getByTestId('kcal-now').innerText()).replace(/\D/g, ''))).toBeGreaterThan(0);
+
+  // ביטול מהודעה
+  await page.getByRole('button', { name: 'ביטול' }).click();
+  await expect(page.getByTestId('log-list').locator('li')).toHaveCount(0);
+
+  // הוספה שוב ומחיקה
+  await first.getByRole('button', { name: /הוסף/ }).click();
+  await expect(page.getByTestId('log-list').locator('li')).toHaveCount(1);
+  await page.getByRole('button', { name: `מחיקת ${name}` }).click();
+  await expect(page.getByTestId('log-list').locator('li')).toHaveCount(0);
+  await expect(page.getByTestId('kcal-now')).toHaveText('0');
+});
+
+test('סינון ארוחות, פרטי ארוחה והוספה עם מנות', async ({ page }) => {
+  await fillProfile(page);
+  await page.getByRole('link', { name: 'ארוחות', exact: true }).click();
+  await page.getByTestId('time-5').click();
+  await page.getByTestId('cost-10').click();
+  const cards = page.getByTestId('meal-list').locator('article');
+  await expect(cards.first()).toBeVisible();
+  for (const tag of await cards.locator('.tags span').allInnerTexts()) {
+    const min = /^(\d+) דק'$/.exec(tag);
+    if (min) expect(Number(min[1])).toBeLessThanOrEqual(5);
+  }
+
+  await page.getByTestId('time-5').click(); // ביטול סינון זמן
+  await page.locator('#meal-search').fill('טונה עם אורז');
+  await expect(cards).toHaveCount(1);
+  await cards.first().locator('.card-title').click();
+  await expect(page.getByRole('heading', { name: 'טונה עם אורז ותירס' })).toBeVisible();
+  await expect(page.getByText('מצרכים')).toBeVisible();
+  await page.getByRole('button', { name: 'יותר מנות' }).click();
+  await page.getByRole('button', { name: 'יותר מנות' }).click();
+  await expect(page.getByTestId('stepper-value')).toHaveText('2 מנות');
+  await page.getByRole('button', { name: 'הוסף ליומן' }).click();
+  await expect(page.getByRole('heading', { name: 'היום', exact: true })).toBeVisible();
+  await expect(page.getByTestId('kcal-now')).toHaveText('1,040');
+});
+
+test('הזנת מזון לפי יחידות וגרמים, ותיעוד ליום קודם', async ({ page }) => {
+  await fillProfile(page);
+  await page.getByRole('button', { name: 'יום קודם' }).click();
+  await expect(page.getByRole('heading', { name: 'אתמול', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'הוספה' }).click();
+  await expect(page.getByText('מוסיף ליום: אתמול')).toBeVisible();
+
+  await page.locator('#food-search').fill('ביצ');
+  await page.getByRole('option', { name: /ביצה/ }).click();
+  await page.getByRole('button', { name: 'יותר יחידות' }).click(); // 1.5 ביצים
+  await page.getByRole('button', { name: 'יותר יחידות' }).click(); // 2 ביצים = 100 ג'
+  await page.getByRole('button', { name: 'הוסף ליומן', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('נוסף ליומן: ביצה');
+
+  await page.locator('#food-search').fill('אורז לבן');
+  await page.getByRole('option', { name: /אורז לבן/ }).click();
+  await page.getByRole('tab', { name: 'גרמים' }).click();
+  await page.locator('#food-grams').fill('200');
+  await page.getByRole('button', { name: 'הוסף ליומן', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('נוסף ליומן: אורז לבן מבושל');
+
+  await page.getByRole('link', { name: 'היום', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'אתמול', exact: true })).toBeVisible();
+  await expect(page.getByTestId('log-list').locator('li')).toHaveCount(2);
+  await expect(page.getByTestId('kcal-now')).toHaveText('403'); // 143 + 260
+
+  await page.getByRole('button', { name: 'יום הבא' }).click();
+  await expect(page.getByTestId('log-list').locator('li')).toHaveCount(0);
+});
+
+test('ארוחה אישית: יצירה, הופעה במאגר שלי ומחיקה', async ({ page }) => {
+  await fillProfile(page);
+  await page.goto('/#my-meal');
+  await page.locator('#mymeal-name').fill('הבוקר הקבוע שלי');
+  await page.locator('#mymeal-cost').fill('6');
+  await page.locator('#mymeal-food').fill('שיבולת');
+  await page.getByRole('button', { name: /שיבולת שועל/ }).click();
+  await page.getByLabel('גרמים של שיבולת שועל').fill('50');
+  await page.locator('#mymeal-food').fill('בננה');
+  await page.getByRole('button', { name: /^בננה/ }).click();
+  await page.getByRole('button', { name: 'שמירת הארוחה' }).click();
+
+  await expect(page.getByRole('status')).toContainText('הארוחה נשמרה');
+  await page.getByRole('tab', { name: 'הארוחות שלי' }).click();
+  const cards = page.getByTestId('meal-list').locator('article');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('הבוקר הקבוע שלי');
+  await expect(cards.first()).toContainText('301'); // 194.5 + 106.8
+  await cards.first().getByRole('button', { name: 'מחיקה' }).click();
+  await expect(cards).toHaveCount(0);
+});
+
+test('שגיאות קלט מוצגות בעברית', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#p-age').fill('5');
+  await page.getByRole('button', { name: 'שמירה והמשך למסך היום' }).click();
+  await expect(page.getByRole('alert')).toContainText('גיל');
+});
+
+test('אין גלילה אופקית באף מסך', async ({ page }) => {
+  await fillProfile(page);
+  for (const hash of ['today', 'meals', 'add', 'my-meal', 'profile', 'meal-1']) {
+    await page.goto(`/#${hash}`);
+    await page.waitForLoadState('networkidle');
+    const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    expect(sw, `מסך ${hash}`).toBeLessThanOrEqual(iw);
+  }
+});

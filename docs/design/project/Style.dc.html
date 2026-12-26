@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<title>שפה עיצובית</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#11704a}a:hover{color:#0b4f34}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1180px; height: 530px; box-sizing: border-box; padding: 40px; background: #ffffff; color: #10201a; font-family: Rubik, Arial, sans-serif; display: flex; flex-direction: column; gap: 24px">
+  <h1 style="margin: 0; font-size: 40px; font-weight: 800">שפה עיצובית</h1>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 700">צבעים</h2>
+      <sc-for list="{{colors}}" as="c" hint-placeholder-count="6">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span style="width: 48px; height: 48px; border-radius: 12px; border: 1px solid #d6e6dc; background: {{c.hex}}"></span>
+          <span style="font-size: 15px"><b style="display: block">{{c.name}}</b><span style="color: #57685f; font-size: 13px">{{c.hex}} · {{c.use}}</span></span>
+        </div>
+      </sc-for>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 700">טיפוגרפיה: Rubik</h2>
+      <div style="font-size: 32px; font-weight: 800; line-height: 1.1">כותרת מסך 28–32</div>
+      <div style="font-size: 22px; font-weight: 800">כותרת אזור 20–22</div>
+      <div style="font-size: 16px">טקסט רגיל 16, שורה 1.55</div>
+      <div style="font-size: 13px; color: #57685f">טקסט משני 13–14, לא פחות מ-13</div>
+      <h2 style="margin: 12px 0 0; font-size: 20px; font-weight: 700">עקרונות</h2>
+      <ul style="margin: 0; padding-inline-start: 20px; font-size: 15px; line-height: 1.7">
+        <li>עברית, מימין לשמאל</li>
+        <li>יעדי לחיצה של 44px לפחות</li>
+        <li>מספרים גדולים, תוויות קטנות</li>
+        <li>תיעוד ארוחה בפחות מ-3 לחיצות</li>
+      </ul>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 700">רכיבים</h2>
+      <button style="height: 52px; border-radius: 12px; border: 0; background: #11704a; color: #ffffff; font: inherit; font-size: 17px; font-weight: 700">כפתור ראשי</button>
+      <button style="height: 48px; border-radius: 12px; border: 1.5px solid #10201a; background: #ffffff; color: #10201a; font: inherit; font-size: 15px; font-weight: 700">כפתור משני</button>
+      <div style="display: flex; gap: 6px">
+        <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 0; background: #10201a; color: #ffffff; font: inherit; font-size: 14px">צ'יפ נבחר</button>
+        <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1.5px solid #d6e6dc; background: #ffffff; color: #10201a; font: inherit; font-size: 14px">צ'יפ</button>
+        <span style="background: #ffb627; border-radius: 99px; padding: 6px 12px; font-size: 13px; font-weight: 700">מתאים להיום</span>
+      </div>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #57685f">שדה קלט<input placeholder="טקסט לדוגמה" style="height: 48px; border: 1.5px solid #d6e6dc; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; color: #10201a"></label>
+      <div style="background: #eff6f1; border-radius: 16px; padding: 14px; font-size: 15px"><b style="display: block; font-size: 17px">כרטיס ארוחה</b>רקע ירוק בהיר, פינות 16px</div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":530}}'>
+class Component extends DCLogic {
+renderVals() {
+return { colors: [
+  { name: 'ירוק עמוק', hex: '#11704A', use: 'כפתורים, כותרת' },
+  { name: 'ירוק לילה', hex: '#0B2A1F', use: 'סיכום יומי, ניווט' },
+  { name: 'מנגו', hex: '#FFB627', use: 'קלוריות, חלבון, המלצות' },
+  { name: 'מנטה', hex: '#6FD3A0', use: 'פחמימות' },
+  { name: 'כחול', hex: '#7FB0FF', use: 'שומן' },
+  { name: 'ירוק בהיר', hex: '#EFF6F1', use: 'כרטיסים' }
+] };
+}
+}
+</script>
+</body>
+</html>

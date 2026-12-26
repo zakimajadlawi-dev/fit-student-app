@@ -1,0 +1,28 @@
+{
+  "name": "fit-student-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "שרת ה-API של פיט-סטודנט",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "migrate": "node scripts/migrate.js",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/nutrition.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}

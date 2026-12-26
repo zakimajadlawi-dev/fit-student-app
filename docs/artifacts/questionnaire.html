@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שאלות אפיון</title>
+<meta name="claude:search" content="שאלון אפיון בעברית לאפליקציית תזונה לסטודנטים שמתאמנים בחדר כושר: עשר שאלות רב-ברירה עם תיבת טקסט חופשי לכל שאלה, וכפתור לשליחת התשובות. Product specification questionnaire, like a short multiple-choice survey for defining an app's requirements before writing a PRD.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1713);--ink:light-dark(#10201a,#eef5f0);--mute:light-dark(#57685f,#9fb3a8);
+--green:#11704a;--mango:#ffb627;--card:light-dark(#eff6f1,#16231d);--line:light-dark(#d6e6dc,#24372e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Rubik,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+.wrap{max-width:820px;margin-inline:auto;padding-inline:max(16px,4vw)}
+header{background:#0b2a1f;color:#eef5f0}
+header .wrap{padding-block:32px 28px}
+header h1{font-size:clamp(30px,5vw,44px);font-weight:800}
+header p{margin:10px 0 0;max-width:60ch;color:#cfe3d7}
+.prog{position:sticky;top:0;z-index:3;background:var(--green);color:#fff}
+.prog .wrap{display:flex;align-items:center;gap:12px;padding-block:10px}
+.prog .t{flex:1;height:10px;background:rgba(255,255,255,.25);border-radius:99px;overflow:hidden}
+.prog .t i{display:block;height:100%;width:0;background:var(--mango);border-radius:99px;transition:width .3s}
+@media(prefers-reduced-motion:reduce){.prog .t i{transition:none}}
+.prog b{white-space:nowrap;font-size:15px}
+main{padding-block:24px 48px}
+fieldset{border:0;margin:0 0 18px;padding:20px;background:var(--card);border-radius:18px}
+legend{float:right;width:100%;padding:0;margin-bottom:6px;font-size:19px;font-weight:700}
+legend span{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--green);color:#fff;font-size:15px;margin-inline-end:8px;vertical-align:middle}
+fieldset.done legend span{background:var(--mango);color:#10201a}
+.hint{clear:both;color:var(--mute);font-size:15px;margin:0 0 12px}
+.opts{display:grid;gap:8px}
+.opts label{display:flex;align-items:flex-start;gap:10px;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:48px}
+.opts label:has(input:checked){border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.opts input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--green);flex:none}
+.opts small{display:block;color:var(--mute);font-size:14px}
+textarea{width:100%;margin-top:10px;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;min-height:48px;resize:vertical}
+textarea:focus{border-color:var(--green)}
+.send{background:var(--mango);color:#10201a;border-radius:18px;padding:20px}
+.send p{margin:0 0 12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{background:var(--green);color:#fff;border:0;border-radius:12px;min-height:48px;padding:0 22px;font-weight:700;cursor:pointer}
+.btn.alt{background:#10201a}
+#status{margin-top:12px;font-weight:500;min-height:1.6em}
+#copyBox{display:none;margin-top:12px}
+#copyBox textarea{background:#fff;color:#10201a;min-height:160px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>שאלות אפיון: אפליקציית התזונה לסטודנטים</h1>
+  <p>עשר שאלות קצרות שסוגרות את ההחלטות שעוד לא מוגדרות במסמך Phase 1. בחר תשובה לכל שאלה, ואפשר לכתוב בתיבה פירוט או תשובה אחרת. בסוף לחץ «שליחת התשובות», ואכתוב מהן את קובץ ה-PRD.</p>
+</div></header>
+<div class="prog"><div class="wrap"><div class="t"><i id="bar"></i></div><b id="cnt">0 מתוך 10</b></div></div>
+<main class="wrap">
+  <form id="f" novalidate>
+    <div id="qs"></div>
+    <div class="send">
+      <p><b>מוכן?</b> התשובות נשמרות כאן, ואני קורא אותן ישירות אחרי שתכתוב לי בצ'אט שסיימת.</p>
+      <div class="row"><button class="btn" type="submit" id="sendBtn">שליחת התשובות</button><button class="btn alt" type="button" id="copyBtn">העתקת התשובות כטקסט</button></div>
+      <div id="status" role="status"></div>
+      <div id="copyBox"><textarea id="copyTxt" readonly aria-label="התשובות כטקסט"></textarea></div>
+    </div>
+  </form>
+</main>
+
+<script>
+{
+const Q=[
+ {id:'segment',t:'באיזה פלח משתמשים מתחילים?',h:'הערה של יונתן: בחרו פלח ראשוני אחד והסבירו למה דווקא הוא.',o:[
+   ['bulk','סטודנטים שרוצים לעלות במסת שריר','צריכים הרבה חלבון וקלוריות בתקציב נמוך'],
+   ['cut','סטודנטים שרוצים לרדת באחוזי שומן','צריכים ארוחות משביעות ודלות קלוריות'],
+   ['all','כל הסטודנטים שמתאמנים','עלייה במסה, חיטוב ושמירה על המשקל']]},
+ {id:'value',t:'מה הסיבה המרכזית שסטודנט יעבור אלינו מאפליקציות ספירת קלוריות קיימות?',h:'זו התשובה להערה השנייה של יונתן על הצעת הערך.',o:[
+   ['budget','ארוחות לפי תקציב','לכל ארוחה עלות משוערת, וסינון לפי תקציב'],
+   ['suggest','המלצה «מה לאכול עכשיו?»','לפי הקלוריות והחלבון שנשארו להיום'],
+   ['time','ארוחות מהירות להכנה','סינון לפי זמן, מתכונים של 2 עד 30 דקות'],
+   ['combo','שלושתם יחד','תקציב, זמן ומטרת אימון במקום אחד']]},
+ {id:'platform',t:'על איזה מכשיר האפליקציה עובדת?',o:[
+   ['mobileweb','אפליקציית ווב לנייד','נפתחת מהדפדפן ועובדת כמו אפליקציה, בלי חנות אפליקציות'],
+   ['desktop','אתר למחשב',''],
+   ['both','שניהם','עיצוב שמתאים לנייד ולמחשב']]},
+ {id:'auth',t:'איך המשתמש מתחבר?',h:'זה קובע מה נשמור במסד הנתונים ב-Neon.',o:[
+   ['email','אימייל וסיסמה',''],
+   ['google','חשבון Google',''],
+   ['both','שניהם',''],
+   ['none','בלי הרשמה בגרסה הראשונה','הנתונים נשמרים רק במכשיר']]},
+ {id:'targets',t:'איך מחושבים יעדי הקלוריות והחלבון?',o:[
+   ['auto','חישוב אוטומטי לפי גיל, גובה, משקל ומטרה',''],
+   ['manual','המשתמש מזין אותם בעצמו',''],
+   ['both','חישוב אוטומטי עם אפשרות לשנות','כמו באב הטיפוס']]},
+ {id:'meals',t:'מאיפה מגיעות הארוחות במאגר?',o:[
+   ['fixed','רשימה קבועה שאנחנו כותבים','למשל 20 עד 30 ארוחות סטודנטיאליות'],
+   ['users','המשתמשים מוסיפים ארוחות משלהם','ארוחות פרטיות לכל משתמש'],
+   ['both','שניהם','מאגר מוכן, והמשתמש יכול להוסיף ארוחות משלו']]},
+ {id:'logging',t:'איך הסטודנט מתעד מה שאכל?',h:'אפשר לבחור יותר מתשובה אחת.',multi:true,o:[
+   ['fromdb','בחירת ארוחה מהמאגר',''],
+   ['food','מזון וכמות בגרמים','מתוך רשימת מזונות בסיסיים'],
+   ['free','ארוחה חופשית עם ערכים שהוא מזין','למשל שווארמה ממסעדה']]},
+ {id:'progress',t:'מה הסטודנט רואה במסך ההתקדמות?',h:'אפשר לבחור יותר מתשובה אחת.',multi:true,o:[
+   ['daily','סיכום יומי מול היעדים','קלוריות, חלבון, פחמימות ושומן'],
+   ['weekly','ימי תיעוד בשבוע','מדד ההצלחה: 4 ימים בשבוע'],
+   ['weight','גרף משקל לאורך זמן',''],
+   ['spend','כמה הוציא על אוכל השבוע','לפי עלויות הארוחות']]},
+ {id:'stack',t:'באיזו שפת תכנות בונים את האפליקציה?',h:'זה לשלב 4 בהנחיות. מסד הנתונים יהיה ב-Neon, וההעלאה לענן ב-Railway.',o:[
+   ['js','JavaScript בלבד','React לממשק, ו-Node.js עם Express לשרת'],
+   ['py','React לממשק ו-Python לשרת','FastAPI'],
+   ['claude','להשאיר את ההחלטה ל-Claude','']]},
+ {id:'ux',t:'לגבי העיצוב (UX/UI)?',h:'שלב 3 מאפשר אפיון UX/UI באמצעות ארטיפקט.',o:[
+   ['keep','ממשיכים עם העיצוב של אב הטיפוס','ירוק ומנגו, ארבעה מסכים: היום, ארוחות, הוספה, פרופיל'],
+   ['spec','אני רוצה אפיון UX/UI נפרד לפני הבנייה','אכין ארטיפקט עם מסכי האפליקציה לבדיקה שלך'],
+   ['skip','בלי אפיון עיצוב','']]}
+];
+const LS='spec-answers.v1';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('qs').innerHTML=Q.map((q,i)=>`<fieldset id="q-${q.id}"><legend><span>${i+1}</span>${esc(q.t)}</legend><p class="hint">${q.h?esc(q.h):''}</p>
+<div class="opts">${q.o.map(([v,l,d])=>`<label><input type="${q.multi?'checkbox':'radio'}" name="${q.id}" value="${v}" id="${q.id}-${v}"><span>${esc(l)}${d?`<small>${esc(d)}</small>`:''}</span></label>`).join('')}</div>
+<textarea id="${q.id}-note" rows="1" placeholder="תשובה אחרת או פירוט (לא חובה)"></textarea></fieldset>`).join('')
++`<fieldset id="q-notes"><legend>הערות נוספות</legend><p class="hint">כל דבר נוסף שכדאי שאדע לפני כתיבת ה-PRD, כמו תאריך הגשה או דרישות של המרצה.</p><textarea id="notes" rows="3"></textarea></fieldset>`;
+
+const has=x=>!!((Array.isArray(x.choice)?x.choice.length:x.choice)||x.note);
+function collect(){
+  const a={};
+  for(const q of Q){
+    const sel=[...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(e=>e.value);
+    const lab=sel.map(v=>q.o.find(o=>o[0]===v)[1]);
+    a[q.id]={question:q.t,choice:q.multi?sel:(sel[0]||null),label:q.multi?lab:(lab[0]||null),note:$(q.id+'-note').value.trim()};
+  }
+  a.notes=$('notes').value.trim();
+  return a;
+}
+const answered=a=>Q.filter(q=>has(a[q.id])).length;
+function asText(a){return Q.map((q,i)=>{const x=a[q.id];const l=Array.isArray(x.label)?x.label.join(', '):(x.label||'—');return`${i+1}. ${q.t}\n   ${l}${x.note?'\n   הערה: '+x.note:''}`}).join('\n')+(a.notes?'\n\nהערות נוספות: '+a.notes:'')}
+function update(){
+  const a=collect(),n=answered(a);
+  $('bar').style.width=n*10+'%';$('cnt').textContent=n+' מתוך 10';
+  for(const q of Q)$('q-'+q.id).classList.toggle('done',has(a[q.id]));
+  try{localStorage.setItem(LS,JSON.stringify(a))}catch(e){}
+  return a;
+}
+function restore(a){
+  if(!a)return;
+  for(const q of Q){const x=a[q.id];if(!x)continue;const vals=Array.isArray(x.choice)?x.choice:(x.choice?[x.choice]:[]);
+    for(const v of vals){const e=$(q.id+'-'+v);if(e)e.checked=true}$(q.id+'-note').value=x.note||''}
+  $('notes').value=a.notes||'';
+}
+try{restore(JSON.parse(localStorage.getItem(LS)||'null'))}catch(e){}
+$('f').addEventListener('input',update);$('f').addEventListener('change',update);
+update();
+
+let db=null;
+(async()=>{try{if(window.claude?.use){db=await claude.use('db');
+  if(db){const s=await db.doc('spec/answers').get();let local=null;try{local=localStorage.getItem(LS)}catch(e){}if(s.exists&&!local){restore(s.data().answers);update()}}}}catch(e){}})();
+
+$('f').addEventListener('submit',async ev=>{
+  ev.preventDefault();const a=update(),n=answered(a);
+  if(n<10){const miss=Q.find(q=>!has(a[q.id]));
+    $('status').textContent=`נשארו ${10-n} שאלות בלי תשובה. אפשר לשלוח כך, או להשלים אותן קודם.`;
+    if(!$('sendBtn').dataset.warned){$('sendBtn').dataset.warned='1';$('q-'+miss.id).scrollIntoView({behavior:'smooth',block:'center'});return}}
+  $('sendBtn').disabled=true;$('status').textContent='שומר…';
+  try{
+    if(!db)throw new Error('no db');
+    await db.doc('spec/answers').set({answers:a,text:asText(a),savedAt:Date.now()});
+    $('status').textContent='התשובות נשמרו. חזור לצ\'אט וכתוב «סיימתי», ואמשיך.';
+  }catch(e){
+    $('status').textContent='לא הצלחתי לשמור כאן. העתק את התשובות כטקסט והדבק אותן בצ\'אט.';showCopy(a);
+  }
+  $('sendBtn').disabled=false;
+});
+function showCopy(a){$('copyTxt').value=asText(a||collect());$('copyBox').style.display='block'}
+$('copyBtn').addEventListener('click',async()=>{const t=asText(collect());showCopy();
+  try{await navigator.clipboard.writeText(t);$('status').textContent='הועתק. הדבק בצ\'אט.'}catch(e){$('copyTxt').select();$('status').textContent='סמן את הטקסט למטה והעתק אותו.'}});
+}
+</script>
+</body>
+</html>

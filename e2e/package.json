@@ -1,0 +1,12 @@
+{
+  "name": "fit-student-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "בדיקות קצה לקצה (רגרסיה) של פיט-סטודנט",
+  "scripts": {
+    "test": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
+  }
+}
