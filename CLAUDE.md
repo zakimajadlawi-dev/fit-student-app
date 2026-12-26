@@ -25,16 +25,25 @@
 ## עבודה בצוות (3 שותפים)
 
 המאגר נמצא בחשבון GitHub של `zakimajadlawi-dev`, והשותפים מצורפים אליו כ-Collaborators.
-כל שותף עובד מהמחשב ומחשבון ה-GitHub שלו, כך שכל commit ו-PR נרשמים על שמו.
+המרצה בודק ב-GitHub מה כל סטודנט עשה, ולכן כל commit, PR ו-Review חייבים להיות רשומים על שם מי שעשה אותם.
+אפשר לעבוד מאותו חשבון Claude: מה שקובע ב-GitHub הוא זהות ה-commit ומי פתח ואישר את ה-PR.
 
-- **לפני העבודה הראשונה** כל שותף מגדיר את הזהות שלו במאגר, עם המייל שמאומת בחשבון ה-GitHub שלו:
+**בתחילת כל שיחה, לפני כל שינוי בקוד, Claude שואל מי מהשותפים עובד עכשיו**, אם זה לא נאמר:
+- שם מלא, שם משתמש ב-GitHub, והמייל שמאומת בחשבון ה-GitHub שלו.
+- Claude מגדיר את הזהות במאגר לפני ה-commit הראשון (בלי `--global`):
   ```bash
-  git config user.name "<שם המשתמש ב-GitHub>"
+  git config user.name "<שם מלא>"
   git config user.email "<המייל המאומת ב-GitHub>"
   ```
-- כל שותף לוקח פיצ'ר, פותח לו ענף משלו לפי הכללים למעלה, ופותח PR אל `dev`.
-- שותף אחר עובר על ה-PR ומאשר אותו לפני המיזוג (Review ב-GitHub).
-- לא דוחפים ישירות ל-`main` או ל-`dev`.
+- כל ה-commits של השיחה נרשמים על השותף הזה בלבד.
+
+**תהליך פיצ'ר:**
+1. השותף בוחר פיצ'ר. Claude פותח ענף `feature/<שם-קצר>` מ-`dev`.
+2. Claude בונה, מריץ בדיקות ורגרסיה מלאה ו-`/security-review`, ודוחף את הענף.
+3. **השותף עצמו** נכנס ל-github.com מהחשבון שלו ופותח את ה-PR אל `dev` (Compare & pull request).
+4. **שותף אחר** עובר על ה-PR מהחשבון שלו, מגיב, מאשר (Approve) וממזג.
+5. אחרי המיזוג הגרסה עולה אוטומטית לסביבת dev ב-Railway.
+6. שחרור לפרודקשן: PR מ-`dev` אל `main`, אחרי בדיקה בסביבת dev.
 
 ## מבנה הפרויקט
 
@@ -75,6 +84,9 @@ cd e2e && npm install && E2E_DATABASE_URL=postgres://... npm test
 | ענף Neon | `main` | `dev` |
 | שירותים ב-Railway | `frontend`, `backend` | `frontend`, `backend` |
 
+- כתובות האפליקציה: production: https://frontend-production-e5c8000b.up.railway.app · dev: https://frontend-dev-85f30624.up.railway.app
+- הגדרות השירותים (תיקייה, פקודות בנייה והפעלה, migrate לפני כל פריסה, בדיקת תקינות) מוגדרות ישירות ב-Railway, כי Railway כבר לא תומך ב-`railway.json`.
+- דחיפה ל-`main` מעלה אוטומטית ל-production, ודחיפה ל-`dev` מעלה ל-dev.
 - מסד הנתונים: פרויקט Neon בשם `fit-student`, מסד `fitstudent`.
 - משתני סביבה ב-backend: `DATABASE_URL`, `CORS_ORIGINS` (כתובת ה-frontend של אותה סביבה), `PORT` (Railway מגדיר).
 - משתני סביבה ב-frontend: `VITE_API_URL` (כתובת ה-backend של אותה סביבה; נקרא בזמן הבנייה).
