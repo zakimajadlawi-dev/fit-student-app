@@ -173,3 +173,6 @@ button { cursor: pointer; }
 .toast button { min-height: 40px; border: 0; background: transparent; color: var(--mango); font-weight: 700; }
 @media (min-width: 860px) { .toast { bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* העתקת יום */
+.copy-day { margin-top: 10px; }
