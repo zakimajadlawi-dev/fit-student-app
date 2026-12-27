@@ -7,7 +7,7 @@ import {
 } from './nutrition.js';
 import { HttpError, isUuidV4, parseDate, num, oneOf, text, id } from './validate.js';
 
-const PROFILE_COLS = 'id, age, sex, height_cm, weight_kg, activity, goal, target_kcal, target_protein';
+const PROFILE_COLS = 'id, age, sex, height_cm, weight_kg, activity, goal, target_kcal, target_protein, water_goal';
 const MEAL_COLS = 'id, user_id, name, kcal, protein, carbs, fat, prep_minutes, cost_ils, tags, ingredients, steps';
 const ENTRY_COLS = 'id, date, kind, meal_id, food_id, servings, grams, name, kcal, protein, carbs, fat, created_at';
 
@@ -63,6 +63,11 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     return rows;
   }
 
+  async function favoriteIds(userId) {
+    const { rows } = await pool.query('SELECT meal_id FROM favorites WHERE user_id = $1', [userId]);
+    return new Set(rows.map((r) => r.meal_id));
+  }
+
   async function rankedMeals(userId, date, filters = {}) {
     const profile = await getProfile(userId);
     const targets = calcTargets(profile);
@@ -70,6 +75,7 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     const goal = filters.goal || profile.goal || 'keep';
     const params = [userId];
     let where = filters.scope === 'mine' ? 'user_id = $1' : '(user_id IS NULL OR user_id = $1)';
+    if (filters.scope === 'fav') where += ' AND id IN (SELECT meal_id FROM favorites WHERE user_id = $1)';
     if (filters.maxMinutes) { params.push(filters.maxMinutes); where += ` AND prep_minutes <= $${params.length}`; }
     if (filters.maxCost) { params.push(filters.maxCost); where += ` AND cost_ils <= $${params.length}`; }
     if (filters.q) {
@@ -77,9 +83,10 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
       where += ` AND (name ILIKE $${params.length} OR ingredients ILIKE $${params.length} OR array_to_string(tags, ' ') ILIKE $${params.length})`;
     }
     const { rows } = await pool.query(`SELECT ${MEAL_COLS} FROM meals WHERE ${where}`, params);
+    const favs = await favoriteIds(userId);
     const list = rows
       .filter((m) => !filters.goal || matchesGoal(m, goal) || m.user_id === userId)
-      .map((m) => ({ ...publicMeal(m, userId), score: Math.round(fitScore(m, targets, totals, goal) * 100) / 100 }))
+      .map((m) => ({ ...publicMeal(m, userId), favorite: favs.has(m.id), score: Math.round(fitScore(m, targets, totals, goal) * 100) / 100 }))
       .sort((a, b) => b.score - a.score);
     const top = new Set(list.slice(0, 3).map((m) => m.id));
     return { meals: list.map((m) => ({ ...m, fitsToday: top.has(m.id) })), targets, totals };
@@ -102,12 +109,13 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
       goal: oneOf(b.goal, ['bulk', 'cut', 'keep'], { name: 'מטרה', optional: true }),
       target_kcal: num(b.target_kcal, { min: 1000, max: 6000, name: 'יעד קלוריות', optional: true, int: true }),
       target_protein: num(b.target_protein, { min: 30, max: 400, name: 'יעד חלבון', optional: true, int: true }),
+      water_goal: num(b.water_goal, { min: 1, max: 20, name: 'יעד כוסות מים', optional: true, int: true }),
     };
     const { rows } = await pool.query(
       `UPDATE users SET age=$2, sex=$3, height_cm=$4, weight_kg=$5, activity=$6, goal=$7,
-         target_kcal=$8, target_protein=$9, updated_at=now()
+         target_kcal=$8, target_protein=$9, water_goal=$10, updated_at=now()
        WHERE id=$1 RETURNING ${PROFILE_COLS}`,
-      [req.userId, v.age, v.sex, v.height_cm, v.weight_kg, v.activity, v.goal, v.target_kcal, v.target_protein]
+      [req.userId, v.age, v.sex, v.height_cm, v.weight_kg, v.activity, v.goal, v.target_kcal, v.target_protein, v.water_goal]
     );
     res.json({ profile: rows[0], targets: calcTargets(rows[0]) });
   }));
@@ -141,7 +149,7 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
       maxMinutes: num(req.query.maxMinutes, { min: 1, max: 600, name: 'זמן הכנה', optional: true }),
       maxCost: num(req.query.maxCost, { min: 1, max: 1000, name: 'תקציב', optional: true }),
       q: text(req.query.q, { name: 'חיפוש', max: 50, optional: true }),
-      scope: oneOf(req.query.scope, ['all', 'mine'], { name: 'מאגר', optional: true }) || 'all',
+      scope: oneOf(req.query.scope, ['all', 'mine', 'fav'], { name: 'מאגר', optional: true }) || 'all',
     };
     const { meals } = await rankedMeals(req.userId, date, filters);
     res.json({ meals });
@@ -154,7 +162,30 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
       [mealId, req.userId]
     );
     if (!rows[0]) throw new HttpError(404, 'הארוחה לא נמצאה');
-    res.json({ meal: publicMeal(rows[0], req.userId) });
+    const favs = await favoriteIds(req.userId);
+    res.json({ meal: { ...publicMeal(rows[0], req.userId), favorite: favs.has(rows[0].id) } });
+  }));
+
+  // ---------- מועדפות ----------
+  app.put('/api/favorites/:id', wrap(async (req, res) => {
+    const mealId = id(req.params.id);
+    const { rowCount } = await pool.query(
+      `INSERT INTO favorites (user_id, meal_id)
+       SELECT $1, id FROM meals WHERE id = $2 AND (user_id IS NULL OR user_id = $1)
+       ON CONFLICT (user_id, meal_id) DO NOTHING`,
+      [req.userId, mealId]
+    );
+    if (!rowCount) {
+      const { rows } = await pool.query('SELECT 1 FROM favorites WHERE user_id = $1 AND meal_id = $2', [req.userId, mealId]);
+      if (!rows[0]) throw new HttpError(404, 'הארוחה לא נמצאה');
+    }
+    res.json({ meal_id: mealId, favorite: true });
+  }));
+
+  app.delete('/api/favorites/:id', wrap(async (req, res) => {
+    const mealId = id(req.params.id);
+    await pool.query('DELETE FROM favorites WHERE user_id = $1 AND meal_id = $2', [req.userId, mealId]);
+    res.json({ meal_id: mealId, favorite: false });
   }));
 
   async function buildUserMeal(body) {
@@ -277,6 +308,23 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     res.status(201).json({ entry: rows[0] });
   }));
 
+  // העתקת כל רשומות היומן מיום אחד ליום אחר (של אותו משתמש בלבד)
+  const MAX_COPY = 50;
+  app.post('/api/log/copy', wrap(async (req, res) => {
+    const b = req.body || {};
+    const from = parseDate(b.from);
+    const to = parseDate(b.to);
+    if (from === to) throw new HttpError(400, 'אי אפשר להעתיק יום לעצמו');
+    const { rows } = await pool.query(
+      `INSERT INTO log_entries (user_id, date, kind, meal_id, food_id, servings, grams, name, kcal, protein, carbs, fat)
+       SELECT user_id, $3, kind, meal_id, food_id, servings, grams, name, kcal, protein, carbs, fat
+       FROM (SELECT * FROM log_entries WHERE user_id = $1 AND date = $2 ORDER BY created_at, id LIMIT $4) src
+       RETURNING ${ENTRY_COLS}`,
+      [req.userId, from, to, MAX_COPY]
+    );
+    res.status(201).json({ entries: rows, count: rows.length });
+  }));
+
   app.delete('/api/log/:id', wrap(async (req, res) => {
     const entryId = id(req.params.id);
     const { rows } = await pool.query(
@@ -291,15 +339,51 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     const start = weekStart(date);
     const end = addDays(start, 6);
     const { rows } = await pool.query(
-      'SELECT DISTINCT date FROM log_entries WHERE user_id=$1 AND date BETWEEN $2 AND $3',
+      `SELECT date, SUM(kcal)::float8 AS kcal, SUM(protein)::float8 AS protein
+       FROM log_entries WHERE user_id=$1 AND date BETWEEN $2 AND $3 GROUP BY date`,
       [req.userId, start, end]
     );
-    const logged = new Set(rows.map((r) => r.date));
+    const byDate = new Map(rows.map((r) => [r.date, r]));
     const days = Array.from({ length: 7 }, (_, i) => {
       const d = addDays(start, i);
-      return { date: d, logged: logged.has(d) };
+      const r = byDate.get(d);
+      return { date: d, logged: Boolean(r), kcal: r ? Math.round(r.kcal) : 0, protein: r ? Math.round(r.protein) : 0 };
     });
-    res.json({ start, end, days, loggedDays: logged.size, goalDays: 4 });
+    const targets = calcTargets(await getProfile(req.userId));
+    const logged = days.filter((d) => d.logged);
+    const avg = (k) => (logged.length ? Math.round(logged.reduce((a, d) => a + d[k], 0) / logged.length) : 0);
+    res.json({
+      start, end, days, loggedDays: logged.length, goalDays: 4,
+      targets: { kcal: targets.kcal, protein: targets.protein },
+      average: { kcal: avg('kcal'), protein: avg('protein') },
+    });
+  }));
+
+  // ---------- מעקב מים ----------
+  const DEFAULT_WATER_GOAL = 8;
+
+  app.get('/api/water', wrap(async (req, res) => {
+    const date = parseDate(req.query.date);
+    const { rows } = await pool.query(
+      `SELECT COALESCE(w.cups, 0) AS cups, COALESCE(u.water_goal, $3) AS goal
+       FROM users u LEFT JOIN water_logs w ON w.user_id = u.id AND w.date = $2
+       WHERE u.id = $1`,
+      [req.userId, date, DEFAULT_WATER_GOAL]
+    );
+    res.json({ date, cups: rows[0].cups, goal: rows[0].goal });
+  }));
+
+  app.put('/api/water', wrap(async (req, res) => {
+    const b = req.body || {};
+    const date = parseDate(b.date);
+    const cups = num(b.cups, { min: 0, max: 30, name: 'כוסות מים', int: true });
+    await pool.query(
+      `INSERT INTO water_logs (user_id, date, cups) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, date) DO UPDATE SET cups = EXCLUDED.cups`,
+      [req.userId, date, cups]
+    );
+    const { rows } = await pool.query('SELECT COALESCE(water_goal, $2) AS goal FROM users WHERE id = $1', [req.userId, DEFAULT_WATER_GOAL]);
+    res.json({ date, cups, goal: rows[0].goal });
   }));
 
   // ---------- רשימת קניות ----------

@@ -143,6 +143,98 @@ test('אין גלילה אופקית באף מסך', async ({ page }) => {
   }
 });
 
+test('מעקב מים: הוספה, הורדה ויעד מהפרופיל', async ({ page }) => {
+  await fillProfile(page);
+  const count = page.getByTestId('water-count');
+  await expect(count).toHaveText('0 מתוך 8 כוסות');
+  await page.getByRole('button', { name: 'הוספת כוס מים' }).click();
+  await page.getByRole('button', { name: 'הוספת כוס מים' }).click();
+  await page.getByRole('button', { name: 'הוספת כוס מים' }).click();
+  await expect(count).toHaveText('3 מתוך 8 כוסות');
+  await page.getByRole('button', { name: 'הורדת כוס מים' }).click();
+  await expect(count).toHaveText('2 מתוך 8 כוסות');
+
+  await page.reload();
+  await expect(count).toHaveText('2 מתוך 8 כוסות');
+
+  await page.getByRole('link', { name: 'פרופיל' }).click();
+  await page.locator('#p-water').fill('2');
+  await page.getByRole('button', { name: 'שמירה', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('הפרופיל נשמר');
+  await page.getByRole('link', { name: 'היום', exact: true }).click();
+  await expect(count).toContainText('2 מתוך 2 כוסות · הגעת ליעד!');
+
+  await page.getByRole('button', { name: 'יום קודם' }).click();
+  await expect(count).toHaveText('0 מתוך 2 כוסות');
+});
+
+test('העתקת יום: מעתיק את היומן של אתמול, ואפשר לבטל', async ({ page }) => {
+  await fillProfile(page);
+  await page.getByRole('button', { name: 'יום קודם' }).click();
+  await expect(page.getByRole('heading', { name: 'היומן של אתמול' })).toBeVisible();
+  await page.getByRole('link', { name: 'בחירה מהמאגר' }).click();
+  await page.getByTestId('meal-list').locator('article').first().getByRole('button', { name: 'הוסף ליומן' }).click();
+  await expect(page.getByRole('status')).toContainText('נוסף ליומן');
+
+  await page.getByRole('link', { name: 'היום', exact: true }).click();
+  await page.getByRole('button', { name: 'יום הבא' }).click();
+  await expect(page.getByRole('heading', { name: 'היומן של היום' })).toBeVisible();
+  const list = page.getByTestId('log-list').locator('li');
+  await expect(list).toHaveCount(0);
+  await page.getByRole('button', { name: /העתקת היומן של אתמול/ }).click();
+  await expect(page.getByRole('status')).toContainText('הועתקו 1 פריטים מאתמול');
+  await expect(list).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /העתקת היומן/ })).toHaveCount(0);
+
+  await page.getByRole('status').getByRole('button', { name: 'ביטול' }).click();
+  await expect(list).toHaveCount(0);
+});
+
+test('מועדפות: סימון בכוכב, לשונית המועדפות והסרה', async ({ page }) => {
+  await fillProfile(page);
+  await page.getByRole('link', { name: 'ארוחות', exact: true }).click();
+  await page.locator('#meal-search').fill('טונה עם אורז');
+  await expect(page.getByTestId('meal-list').locator('article')).toHaveCount(1);
+  const card = page.getByTestId('meal-list').locator('article').first();
+  await expect(card).toContainText('טונה עם אורז ותירס');
+  await card.getByRole('button', { name: /הוספת .* למועדפות/ }).click();
+  await expect(page.getByRole('status')).toContainText('נוסף למועדפות');
+  await page.locator('#meal-search').fill('');
+
+  await page.getByRole('tab', { name: 'המועדפות ★' }).click();
+  const cards = page.getByTestId('meal-list').locator('article');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('טונה עם אורז ותירס');
+
+  await cards.first().locator('.card-title').click();
+  await expect(page.getByRole('button', { name: /הסרת .* מהמועדפות/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /הסרת .* מהמועדפות/ }).click();
+  await expect(page.getByRole('button', { name: /הוספת .* למועדפות/ })).toBeVisible();
+
+  await page.goto('/#meals');
+  await page.getByRole('tab', { name: 'המועדפות ★' }).click();
+  await expect(page.getByText('עוד אין לך מועדפות')).toBeVisible();
+});
+
+test('גרף שבועי: עמודה ליום, מעבר בין קלוריות לחלבון ומעבר ליום בלחיצה', async ({ page }) => {
+  await fillProfile(page);
+  const avg = page.getByTestId('week-average');
+  await expect(avg).toContainText('עוד אין תיעוד השבוע');
+  const chart = page.getByRole('region', { name: 'גרף שבועי' });
+  await expect(chart.getByRole('listitem')).toHaveCount(7);
+
+  await page.locator('.sugg').first().getByRole('button', { name: /הוסף/ }).click();
+  await expect(avg).toContainText('ממוצע קלוריות:');
+  await expect(avg).toContainText('יעד 2,970');
+  await chart.getByRole('tab', { name: 'חלבון' }).click();
+  await expect(avg).toContainText('ממוצע חלבון:');
+  await expect(avg).toContainText('יעד 144');
+
+  await expect(chart.locator('.wc-day.now')).toHaveCount(1);
+  await chart.locator('.wc-day:not(.now)').first().click();
+  await expect(page.getByRole('heading', { name: /^היומן של/ })).not.toHaveText('היומן של היום');
+});
+
 test('רשימת קניות: מצרכים מארוחה, פריט ידני, סימון וניקוי', async ({ page }) => {
   await fillProfile(page);
   await page.getByRole('link', { name: 'ארוחות', exact: true }).click();

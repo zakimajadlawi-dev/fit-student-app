@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { dateKey, dayLabel, shiftKey, WEEKDAYS } from '../dates.js';
 import { Ring, Bar, fmt } from '../components.jsx';
+import WaterCard from './WaterCard.jsx';
+import WeekChart from './WeekChart.jsx';
 
 export default function Today({ date, setDate, showToast, version, changed }) {
   const [log, setLog] = useState(null);
@@ -25,6 +27,19 @@ export default function Today({ date, setDate, showToast, version, changed }) {
       const { entry } = await api.addLog({ date, kind: 'meal', meal_id: m.id, servings: 1, fromSuggestion: true });
       changed();
       showToast(`נוסף ליומן: ${m.name}`, async () => { await api.deleteLog(entry.id); changed(); });
+    } catch (e) { showToast(e.message); }
+  }
+
+  async function copyPrevDay() {
+    const from = shiftKey(date, -1);
+    try {
+      const { entries: copied, count } = await api.copyDay(from, date);
+      if (!count) { showToast(`אין מה להעתיק: היומן של ${dayLabel(from)} ריק`); return; }
+      changed();
+      showToast(`הועתקו ${count} פריטים מ${dayLabel(from)}`, async () => {
+        await Promise.all(copied.map((c) => api.deleteLog(c.id)));
+        changed();
+      });
     } catch (e) { showToast(e.message); }
   }
 
@@ -104,6 +119,9 @@ export default function Today({ date, setDate, showToast, version, changed }) {
         </section>
       )}
 
+      <WaterCard date={date} showToast={showToast} />
+      {week && <WeekChart week={week} today={today} onPick={setDate} />}
+
       <section className="wrap pad">
         <h2>היומן של {isToday ? 'היום' : dayLabel(date)}</h2>
         <p className="muted">{entries.length ? `${entries.length} פריטים · ${fmt(totals.protein)} ג' חלבון` : 'עוד לא נרשמו ארוחות ביום הזה.'}</p>
@@ -123,6 +141,11 @@ export default function Today({ date, setDate, showToast, version, changed }) {
           <a className="btn" href="#meals">בחירה מהמאגר</a>
           <a className="btn ghost" href="#add">הזנת מזון וכמות</a>
         </div>
+        {entries.length === 0 && (
+          <button type="button" className="btn ghost wide copy-day" onClick={copyPrevDay}>
+            ⟲ העתקת היומן של {dayLabel(shiftKey(date, -1))}
+          </button>
+        )}
       </section>
     </>
   );

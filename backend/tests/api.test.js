@@ -123,6 +123,23 @@ run('API', () => {
     expect(r.body.days.find((d) => d.date === DATE).logged).toBe(true);
   });
 
+  it('גרף שבועי: קלוריות וחלבון לכל יום, יעדים וממוצע לפי ימים מתועדים', async () => {
+    const r = await request(app).get(`/api/summary/week?date=${DATE}`).set(as(me));
+    const day = r.body.days.find((d) => d.date === DATE);
+    const log = (await request(app).get(`/api/log?date=${DATE}`).set(as(me))).body;
+    const kcal = Math.round(log.entries.reduce((a, e) => a + Number(e.kcal), 0));
+    expect(day.kcal).toBe(kcal);
+    expect(day.kcal).toBeGreaterThan(0);
+    expect(day.protein).toBeGreaterThan(0);
+    expect(r.body.days.filter((d) => !d.logged).every((d) => d.kcal === 0 && d.protein === 0)).toBe(true);
+    expect(r.body.average).toEqual({ kcal: day.kcal, protein: day.protein });
+    expect(r.body.targets.kcal).toBeGreaterThan(1000);
+    const o = (await request(app).get(`/api/summary/week?date=${DATE}`).set(as(other))).body;
+    expect(o.days.every((d) => d.kcal === 0)).toBe(true);
+    expect(o.average).toEqual({ kcal: 0, protein: 0 });
+    expect((await request(app).get('/api/summary/week?date=2026-13-40').set(as(me))).status).toBe(400);
+  });
+
   let myMealId;
   it('יוצר ארוחה אישית ומחשב את הערכים בשרת', async () => {
     const foods = (await request(app).get('/api/foods').set(as(me))).body.foods;
@@ -189,6 +206,88 @@ run('API', () => {
   it('אירוע פתיחת אפליקציה נשמר', async () => {
     expect((await request(app).post('/api/events').set(as(me)).send({ type: 'app_open' })).status).toBe(204);
     expect((await request(app).post('/api/events').set(as(me)).send({ type: 'hack' })).status).toBe(400);
+  });
+
+  it('מעקב מים: ברירת מחדל 8 כוסות, עדכון ושמירה לפי יום', async () => {
+    let r = await request(app).get(`/api/water?date=${DATE}`).set(as(me));
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ date: DATE, cups: 0, goal: 8 });
+    r = await request(app).put('/api/water').set(as(me)).send({ date: DATE, cups: 3 });
+    expect(r.status).toBe(200);
+    expect(r.body.cups).toBe(3);
+    r = await request(app).put('/api/water').set(as(me)).send({ date: DATE, cups: 5 });
+    expect((await request(app).get(`/api/water?date=${DATE}`).set(as(me))).body.cups).toBe(5);
+    expect((await request(app).get('/api/water?date=2026-12-23').set(as(me))).body.cups).toBe(0);
+  });
+
+  it('מעקב מים: יעד מהפרופיל, אימות קלט ובידוד בין משתמשים', async () => {
+    const base = { age: 23, sex: 'm', height_cm: 178, weight_kg: 72, activity: 'mid', goal: 'bulk' };
+    let r = await request(app).put('/api/profile').set(as(me)).send({ ...base, water_goal: 10 });
+    expect(r.body.profile.water_goal).toBe(10);
+    expect((await request(app).get(`/api/water?date=${DATE}`).set(as(me))).body.goal).toBe(10);
+    expect((await request(app).put('/api/profile').set(as(me)).send({ ...base, water_goal: 50 })).status).toBe(400);
+    expect((await request(app).put('/api/water').set(as(me)).send({ date: DATE, cups: -1 })).status).toBe(400);
+    expect((await request(app).put('/api/water').set(as(me)).send({ date: DATE, cups: 2.5 })).status).toBe(400);
+    expect((await request(app).put('/api/water').set(as(me)).send({ date: 'bad', cups: 1 })).status).toBe(400);
+    expect((await request(app).get(`/api/water?date=${DATE}`).set(as(other))).body.cups).toBe(0);
+  });
+
+  it('העתקת יום: מעתיק את כל הרשומות ליום היעד בלי לגעת במקור', async () => {
+    const src = (await request(app).get(`/api/log?date=${DATE}`).set(as(me))).body.entries;
+    expect(src.length).toBeGreaterThan(0);
+    const to = '2026-12-25';
+    const r = await request(app).post('/api/log/copy').set(as(me)).send({ from: DATE, to });
+    expect(r.status).toBe(201);
+    expect(r.body.count).toBe(src.length);
+    const copied = (await request(app).get(`/api/log?date=${to}`).set(as(me))).body.entries;
+    expect(copied.map((e) => e.name).sort()).toEqual(src.map((e) => e.name).sort());
+    expect(copied.every((e) => e.date === to)).toBe(true);
+    expect((await request(app).get(`/api/log?date=${DATE}`).set(as(me))).body.entries).toHaveLength(src.length);
+    for (const e of copied) await request(app).delete(`/api/log/${e.id}`).set(as(me));
+  });
+
+  it('העתקת יום: יום ריק, אימות קלט ובידוד בין משתמשים', async () => {
+    const empty = await request(app).post('/api/log/copy').set(as(me)).send({ from: '2026-01-01', to: '2026-01-02' });
+    expect(empty.status).toBe(201);
+    expect(empty.body.count).toBe(0);
+    const theirs = await request(app).post('/api/log/copy').set(as(other)).send({ from: DATE, to: '2026-12-26' });
+    expect(theirs.body.count).toBe(0);
+    expect((await request(app).get('/api/log?date=2026-12-26').set(as(me))).body.entries).toHaveLength(0);
+    expect((await request(app).post('/api/log/copy').set(as(me)).send({ from: DATE, to: DATE })).status).toBe(400);
+    expect((await request(app).post('/api/log/copy').set(as(me)).send({ from: 'x', to: DATE })).status).toBe(400);
+    expect((await request(app).post('/api/log/copy').set(as(me)).send({ from: DATE })).status).toBe(400);
+  });
+
+  it('מועדפות: הוספה, סימון ברשימה ובפרטים, סינון והסרה', async () => {
+    const meals = (await request(app).get(`/api/meals?date=${DATE}`).set(as(me))).body.meals;
+    const [a, b] = meals;
+    expect(a.favorite).toBe(false);
+    expect((await request(app).put(`/api/favorites/${a.id}`).set(as(me))).status).toBe(200);
+    expect((await request(app).put(`/api/favorites/${a.id}`).set(as(me))).status).toBe(200); // פעמיים זה בסדר
+    await request(app).put(`/api/favorites/${b.id}`).set(as(me));
+    let fav = (await request(app).get(`/api/meals?date=${DATE}&scope=fav`).set(as(me))).body.meals;
+    expect(fav.map((m) => m.id).sort()).toEqual([a.id, b.id].sort());
+    expect(fav.every((m) => m.favorite)).toBe(true);
+    expect((await request(app).get(`/api/meals/${a.id}`).set(as(me))).body.meal.favorite).toBe(true);
+    await request(app).delete(`/api/favorites/${b.id}`).set(as(me));
+    fav = (await request(app).get(`/api/meals?date=${DATE}&scope=fav`).set(as(me))).body.meals;
+    expect(fav.map((m) => m.id)).toEqual([a.id]);
+    await request(app).delete(`/api/favorites/${a.id}`).set(as(me));
+  });
+
+  it('מועדפות: בידוד בין משתמשים ואי אפשר לסמן ארוחה פרטית של אחר', async () => {
+    const meals = (await request(app).get(`/api/meals?date=${DATE}`).set(as(me))).body.meals;
+    await request(app).put(`/api/favorites/${meals[0].id}`).set(as(me));
+    expect((await request(app).get(`/api/meals?date=${DATE}&scope=fav`).set(as(other))).body.meals).toHaveLength(0);
+    const foods = (await request(app).get('/api/foods').set(as(me))).body.foods;
+    const mine = (await request(app).post('/api/meals').set(as(me))
+      .send({ name: 'פרטית', items: [{ food_id: foods[0].id, grams: 100 }] })).body.meal;
+    expect((await request(app).put(`/api/favorites/${mine.id}`).set(as(other))).status).toBe(404);
+    expect((await request(app).put('/api/favorites/999999').set(as(me))).status).toBe(404);
+    expect((await request(app).put('/api/favorites/abc').set(as(me))).status).toBe(400);
+    expect((await request(app).get(`/api/meals?date=${DATE}&scope=evil`).set(as(me))).status).toBe(400);
+    await request(app).delete(`/api/meals/${mine.id}`).set(as(me));
+    await request(app).delete(`/api/favorites/${meals[0].id}`).set(as(me));
   });
 
   it('רשימת קניות: מצרכי ארוחה, פריט ידני, סימון, מחיקה וניקוי', async () => {
