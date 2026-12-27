@@ -11,6 +11,7 @@ export default function Profile({ profile, targets, setProfile, setTargets, show
     age: profile.age ?? '', sex: profile.sex ?? 'm', height_cm: profile.height_cm ?? '', weight_kg: profile.weight_kg ?? '',
     activity: profile.activity ?? 'mid', goal: profile.goal ?? 'bulk',
     target_kcal: profile.target_kcal ?? '', target_protein: profile.target_protein ?? '',
+    water_goal: profile.water_goal ?? 8,
   });
   const [manual, setManual] = useState(Boolean(profile.target_kcal || profile.target_protein));
   const [error, setError] = useState('');
@@ -55,6 +56,10 @@ export default function Profile({ profile, targets, setProfile, setTargets, show
             {GOALS.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={f.goal === v} data-testid={`goal-${v}`} onClick={() => set('goal')(v)}>{l}</button>)}
           </div>
         </div>
+
+        <label className="field">יעד כוסות מים ביום
+          <input id="p-water" type="number" inputMode="numeric" min="1" max="20" value={f.water_goal} onChange={set('water_goal')} />
+        </label>
 
         <section className="panel">
           <h2>היעדים היומיים שלך</h2>

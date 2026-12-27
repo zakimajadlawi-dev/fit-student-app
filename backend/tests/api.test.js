@@ -207,4 +207,28 @@ run('API', () => {
     expect((await request(app).post('/api/events').set(as(me)).send({ type: 'app_open' })).status).toBe(204);
     expect((await request(app).post('/api/events').set(as(me)).send({ type: 'hack' })).status).toBe(400);
   });
+
+  it('מעקב מים: ברירת מחדל 8 כוסות, עדכון ושמירה לפי יום', async () => {
+    let r = await request(app).get(`/api/water?date=${DATE}`).set(as(me));
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ date: DATE, cups: 0, goal: 8 });
+    r = await request(app).put('/api/water').set(as(me)).send({ date: DATE, cups: 3 });
+    expect(r.status).toBe(200);
+    expect(r.body.cups).toBe(3);
+    r = await request(app).put('/api/water').set(as(me)).send({ date: DATE, cups: 5 });
+    expect((await request(app).get(`/api/water?date=${DATE}`).set(as(me))).body.cups).toBe(5);
+    expect((await request(app).get('/api/water?date=2026-12-23').set(as(me))).body.cups).toBe(0);
+  });
+
+  it('מעקב מים: יעד מהפרופיל, אימות קלט ובידוד בין משתמשים', async () => {
+    const base = { age: 23, sex: 'm', height_cm: 178, weight_kg: 72, activity: 'mid', goal: 'bulk' };
+    let r = await request(app).put('/api/profile').set(as(me)).send({ ...base, water_goal: 10 });
+    expect(r.body.profile.water_goal).toBe(10);
+    expect((await request(app).get(`/api/water?date=${DATE}`).set(as(me))).body.goal).toBe(10);
+    expect((await request(app).put('/api/profile').set(as(me)).send({ ...base, water_goal: 50 })).status).toBe(400);
+    expect((await request(app).put('/api/water').set(as(me)).send({ date: DATE, cups: -1 })).status).toBe(400);
+    expect((await request(app).put('/api/water').set(as(me)).send({ date: DATE, cups: 2.5 })).status).toBe(400);
+    expect((await request(app).put('/api/water').set(as(me)).send({ date: 'bad', cups: 1 })).status).toBe(400);
+    expect((await request(app).get(`/api/water?date=${DATE}`).set(as(other))).body.cups).toBe(0);
+  });
 });

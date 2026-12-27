@@ -7,7 +7,7 @@ import {
 } from './nutrition.js';
 import { HttpError, isUuidV4, parseDate, num, oneOf, text, id } from './validate.js';
 
-const PROFILE_COLS = 'id, age, sex, height_cm, weight_kg, activity, goal, target_kcal, target_protein';
+const PROFILE_COLS = 'id, age, sex, height_cm, weight_kg, activity, goal, target_kcal, target_protein, water_goal';
 const MEAL_COLS = 'id, user_id, name, kcal, protein, carbs, fat, prep_minutes, cost_ils, tags, ingredients, steps';
 const ENTRY_COLS = 'id, date, kind, meal_id, food_id, servings, grams, name, kcal, protein, carbs, fat, created_at';
 
@@ -102,12 +102,13 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
       goal: oneOf(b.goal, ['bulk', 'cut', 'keep'], { name: 'מטרה', optional: true }),
       target_kcal: num(b.target_kcal, { min: 1000, max: 6000, name: 'יעד קלוריות', optional: true, int: true }),
       target_protein: num(b.target_protein, { min: 30, max: 400, name: 'יעד חלבון', optional: true, int: true }),
+      water_goal: num(b.water_goal, { min: 1, max: 20, name: 'יעד כוסות מים', optional: true, int: true }),
     };
     const { rows } = await pool.query(
       `UPDATE users SET age=$2, sex=$3, height_cm=$4, weight_kg=$5, activity=$6, goal=$7,
-         target_kcal=$8, target_protein=$9, updated_at=now()
+         target_kcal=$8, target_protein=$9, water_goal=$10, updated_at=now()
        WHERE id=$1 RETURNING ${PROFILE_COLS}`,
-      [req.userId, v.age, v.sex, v.height_cm, v.weight_kg, v.activity, v.goal, v.target_kcal, v.target_protein]
+      [req.userId, v.age, v.sex, v.height_cm, v.weight_kg, v.activity, v.goal, v.target_kcal, v.target_protein, v.water_goal]
     );
     res.json({ profile: rows[0], targets: calcTargets(rows[0]) });
   }));
@@ -309,6 +310,33 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
       targets: { kcal: targets.kcal, protein: targets.protein },
       average: { kcal: avg('kcal'), protein: avg('protein') },
     });
+  }));
+
+  // ---------- מעקב מים ----------
+  const DEFAULT_WATER_GOAL = 8;
+
+  app.get('/api/water', wrap(async (req, res) => {
+    const date = parseDate(req.query.date);
+    const { rows } = await pool.query(
+      `SELECT COALESCE(w.cups, 0) AS cups, COALESCE(u.water_goal, $3) AS goal
+       FROM users u LEFT JOIN water_logs w ON w.user_id = u.id AND w.date = $2
+       WHERE u.id = $1`,
+      [req.userId, date, DEFAULT_WATER_GOAL]
+    );
+    res.json({ date, cups: rows[0].cups, goal: rows[0].goal });
+  }));
+
+  app.put('/api/water', wrap(async (req, res) => {
+    const b = req.body || {};
+    const date = parseDate(b.date);
+    const cups = num(b.cups, { min: 0, max: 30, name: 'כוסות מים', int: true });
+    await pool.query(
+      `INSERT INTO water_logs (user_id, date, cups) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, date) DO UPDATE SET cups = EXCLUDED.cups`,
+      [req.userId, date, cups]
+    );
+    const { rows } = await pool.query('SELECT COALESCE(water_goal, $2) AS goal FROM users WHERE id = $1', [req.userId, DEFAULT_WATER_GOAL]);
+    res.json({ date, cups, goal: rows[0].goal });
   }));
 
   app.post('/api/events', wrap(async (req, res) => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { dateKey, dayLabel, shiftKey, WEEKDAYS } from '../dates.js';
 import { Ring, Bar, fmt } from '../components.jsx';
+import WaterCard from './WaterCard.jsx';
 import WeekChart from './WeekChart.jsx';
 
 export default function Today({ date, setDate, showToast, version, changed }) {
@@ -105,6 +106,7 @@ export default function Today({ date, setDate, showToast, version, changed }) {
         </section>
       )}
 
+      <WaterCard date={date} showToast={showToast} />
       {week && <WeekChart week={week} today={today} onPick={setDate} />}
 
       <section className="wrap pad">
