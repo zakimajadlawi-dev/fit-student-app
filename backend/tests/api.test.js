@@ -123,6 +123,23 @@ run('API', () => {
     expect(r.body.days.find((d) => d.date === DATE).logged).toBe(true);
   });
 
+  it('גרף שבועי: קלוריות וחלבון לכל יום, יעדים וממוצע לפי ימים מתועדים', async () => {
+    const r = await request(app).get(`/api/summary/week?date=${DATE}`).set(as(me));
+    const day = r.body.days.find((d) => d.date === DATE);
+    const log = (await request(app).get(`/api/log?date=${DATE}`).set(as(me))).body;
+    const kcal = Math.round(log.entries.reduce((a, e) => a + Number(e.kcal), 0));
+    expect(day.kcal).toBe(kcal);
+    expect(day.kcal).toBeGreaterThan(0);
+    expect(day.protein).toBeGreaterThan(0);
+    expect(r.body.days.filter((d) => !d.logged).every((d) => d.kcal === 0 && d.protein === 0)).toBe(true);
+    expect(r.body.average).toEqual({ kcal: day.kcal, protein: day.protein });
+    expect(r.body.targets.kcal).toBeGreaterThan(1000);
+    const o = (await request(app).get(`/api/summary/week?date=${DATE}`).set(as(other))).body;
+    expect(o.days.every((d) => d.kcal === 0)).toBe(true);
+    expect(o.average).toEqual({ kcal: 0, protein: 0 });
+    expect((await request(app).get('/api/summary/week?date=2026-13-40').set(as(me))).status).toBe(400);
+  });
+
   let myMealId;
   it('יוצר ארוחה אישית ומחשב את הערכים בשרת', async () => {
     const foods = (await request(app).get('/api/foods').set(as(me))).body.foods;

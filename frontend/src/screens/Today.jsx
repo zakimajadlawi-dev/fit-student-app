@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { dateKey, dayLabel, shiftKey, WEEKDAYS } from '../dates.js';
 import { Ring, Bar, fmt } from '../components.jsx';
+import WeekChart from './WeekChart.jsx';
 
 export default function Today({ date, setDate, showToast, version, changed }) {
   const [log, setLog] = useState(null);
@@ -103,6 +104,8 @@ export default function Today({ date, setDate, showToast, version, changed }) {
           </div>
         </section>
       )}
+
+      {week && <WeekChart week={week} today={today} onPick={setDate} />}
 
       <section className="wrap pad">
         <h2>היומן של {isToday ? 'היום' : dayLabel(date)}</h2>
