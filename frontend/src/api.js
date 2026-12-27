@@ -65,5 +65,7 @@ export const api = {
   copyDay: (from, to) => call('POST', '/api/log/copy', { from, to }),
   deleteLog: (id) => call('DELETE', `/api/log/${id}`),
   week: (date) => call('GET', `/api/summary/week?${qs({ date })}`),
+  water: (date) => call('GET', `/api/water?${qs({ date })}`),
+  setWater: (date, cups) => call('PUT', '/api/water', { date, cups }),
   event: (type) => call('POST', '/api/events', { type }),
 };
