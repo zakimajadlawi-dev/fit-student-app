@@ -69,3 +69,12 @@ CREATE TABLE IF NOT EXISTS events (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS events_user_type ON events (user_id, type, created_at);
+
+-- מעקב מים: יעד כוסות יומי בפרופיל, וספירת כוסות לכל יום
+ALTER TABLE users ADD COLUMN IF NOT EXISTS water_goal SMALLINT CHECK (water_goal BETWEEN 1 AND 20);
+CREATE TABLE IF NOT EXISTS water_logs (
+  user_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date     DATE NOT NULL,
+  cups     SMALLINT NOT NULL DEFAULT 0 CHECK (cups BETWEEN 0 AND 30),
+  PRIMARY KEY (user_id, date)
+);
