@@ -143,6 +143,31 @@ test('אין גלילה אופקית באף מסך', async ({ page }) => {
   }
 });
 
+test('מעקב מים: הוספה, הורדה ויעד מהפרופיל', async ({ page }) => {
+  await fillProfile(page);
+  const count = page.getByTestId('water-count');
+  await expect(count).toHaveText('0 מתוך 8 כוסות');
+  await page.getByRole('button', { name: 'הוספת כוס מים' }).click();
+  await page.getByRole('button', { name: 'הוספת כוס מים' }).click();
+  await page.getByRole('button', { name: 'הוספת כוס מים' }).click();
+  await expect(count).toHaveText('3 מתוך 8 כוסות');
+  await page.getByRole('button', { name: 'הורדת כוס מים' }).click();
+  await expect(count).toHaveText('2 מתוך 8 כוסות');
+
+  await page.reload();
+  await expect(count).toHaveText('2 מתוך 8 כוסות');
+
+  await page.getByRole('link', { name: 'פרופיל' }).click();
+  await page.locator('#p-water').fill('2');
+  await page.getByRole('button', { name: 'שמירה', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('הפרופיל נשמר');
+  await page.getByRole('link', { name: 'היום', exact: true }).click();
+  await expect(count).toContainText('2 מתוך 2 כוסות · הגעת ליעד!');
+
+  await page.getByRole('button', { name: 'יום קודם' }).click();
+  await expect(count).toHaveText('0 מתוך 2 כוסות');
+});
+
 test('מועדפות: סימון בכוכב, לשונית המועדפות והסרה', async ({ page }) => {
   await fillProfile(page);
   await page.getByRole('link', { name: 'ארוחות', exact: true }).click();
