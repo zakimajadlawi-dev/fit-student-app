@@ -69,3 +69,13 @@ CREATE TABLE IF NOT EXISTS events (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS events_user_type ON events (user_id, type, created_at);
+
+-- רשימת קניות: פריטים שהמשתמש הוסיף ידנית או ממצרכי ארוחה
+CREATE TABLE IF NOT EXISTS shopping_items (
+  id          SERIAL PRIMARY KEY,
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text        TEXT NOT NULL CHECK (char_length(text) BETWEEN 1 AND 80),
+  done        BOOLEAN NOT NULL DEFAULT false,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS shopping_user ON shopping_items (user_id, created_at);

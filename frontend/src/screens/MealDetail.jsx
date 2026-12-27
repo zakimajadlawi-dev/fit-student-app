@@ -29,6 +29,13 @@ export default function MealDetail({ id, date, showToast, changed, version }) {
   if (error) return <div className="wrap pad"><p className="error">{error}</p><a href="#meals">חזרה לארוחות</a></div>;
   if (!meal || !log) return <div className="wrap pad muted" aria-busy="true">טוען…</div>;
 
+  async function toShopping() {
+    try {
+      const { added } = await api.addMealToShopping(meal.id);
+      showToast(added ? `נוספו ${added} מצרכים לרשימת הקניות` : 'כל המצרכים כבר ברשימת הקניות', () => go('shopping'), 'לרשימה');
+    } catch (e) { showToast(e.message); }
+  }
+
   const split = (s) => s.split(';').map((x) => x.trim()).filter(Boolean);
   const leftK = Math.round(log.targets.kcal - log.totals.kcal - meal.kcal * servings);
   const leftP = Math.round(log.targets.protein - log.totals.protein - meal.protein * servings);
@@ -59,6 +66,7 @@ export default function MealDetail({ id, date, showToast, changed, version }) {
         <div>
           <h2>מצרכים</h2>
           <ul className="list">{split(meal.ingredients).map((x) => <li key={x}>{x}</li>)}</ul>
+          <button type="button" className="btn ghost wide" onClick={toShopping}>🛒 הוספה לרשימת הקניות</button>
           {meal.steps && (
             <>
               <h2>הכנה</h2>

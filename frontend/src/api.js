@@ -64,5 +64,11 @@ export const api = {
   addLog: (e) => call('POST', '/api/log', e),
   deleteLog: (id) => call('DELETE', `/api/log/${id}`),
   week: (date) => call('GET', `/api/summary/week?${qs({ date })}`),
+  shopping: () => call('GET', '/api/shopping'),
+  addShopping: (text) => call('POST', '/api/shopping', { text }),
+  addMealToShopping: (id) => call('POST', `/api/shopping/meal/${id}`),
+  setShoppingDone: (id, done) => call('PUT', `/api/shopping/${id}`, { done }),
+  deleteShopping: (id) => call('DELETE', `/api/shopping/${id}`),
+  clearShoppingDone: () => call('POST', '/api/shopping/clear-done'),
   event: (type) => call('POST', '/api/events', { type }),
 };

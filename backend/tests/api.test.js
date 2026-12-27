@@ -190,4 +190,45 @@ run('API', () => {
     expect((await request(app).post('/api/events').set(as(me)).send({ type: 'app_open' })).status).toBe(204);
     expect((await request(app).post('/api/events').set(as(me)).send({ type: 'hack' })).status).toBe(400);
   });
+
+  it('רשימת קניות: מצרכי ארוחה, פריט ידני, סימון, מחיקה וניקוי', async () => {
+    expect((await request(app).get('/api/shopping').set(as(me))).body.items).toEqual([]);
+    const meal = (await request(app).get(`/api/meals?date=${DATE}`).set(as(me))).body.meals[0];
+    const parts = (await request(app).get(`/api/meals/${meal.id}`).set(as(me))).body.meal.ingredients.split(';').map((x) => x.trim()).filter(Boolean);
+    let r = await request(app).post(`/api/shopping/meal/${meal.id}`).set(as(me));
+    expect(r.status).toBe(201);
+    expect(r.body.added).toBe(parts.length);
+    expect(r.body.items.map((i) => i.text)).toEqual(parts);
+    r = await request(app).post(`/api/shopping/meal/${meal.id}`).set(as(me)); // בלי כפילויות
+    expect(r.body.added).toBe(0);
+    r = await request(app).post('/api/shopping').set(as(me)).send({ text: '  חלב 1%  ' });
+    expect(r.body.items.at(-1).text).toBe('חלב 1%');
+    const first = r.body.items[0];
+    r = await request(app).put(`/api/shopping/${first.id}`).set(as(me)).send({ done: true });
+    expect(r.body.items.at(-1)).toMatchObject({ id: first.id, done: true }); // נקנה יורד לסוף
+    r = await request(app).post('/api/shopping/clear-done').set(as(me));
+    expect(r.body.items.some((i) => i.id === first.id)).toBe(false);
+    for (const it of r.body.items) await request(app).delete(`/api/shopping/${it.id}`).set(as(me));
+    expect((await request(app).get('/api/shopping').set(as(me))).body.items).toEqual([]);
+  });
+
+  it('רשימת קניות: אימות קלט ובידוד בין משתמשים', async () => {
+    const r = await request(app).post('/api/shopping').set(as(me)).send({ text: 'ביצים' });
+    const item = r.body.items[0];
+    expect((await request(app).get('/api/shopping').set(as(other))).body.items).toEqual([]);
+    expect((await request(app).put(`/api/shopping/${item.id}`).set(as(other)).send({ done: true })).status).toBe(404);
+    expect((await request(app).delete(`/api/shopping/${item.id}`).set(as(other))).status).toBe(404);
+    await request(app).post('/api/shopping/clear-done').set(as(other));
+    expect((await request(app).get('/api/shopping').set(as(me))).body.items).toHaveLength(1);
+    expect((await request(app).post('/api/shopping').set(as(me)).send({ text: '' })).status).toBe(400);
+    expect((await request(app).post('/api/shopping').set(as(me)).send({ text: 'א'.repeat(81) })).status).toBe(400);
+    expect((await request(app).put(`/api/shopping/${item.id}`).set(as(me)).send({ done: 'yes' })).status).toBe(400);
+    expect((await request(app).post('/api/shopping/meal/999999').set(as(me))).status).toBe(404);
+    const foods = (await request(app).get('/api/foods').set(as(me))).body.foods;
+    const mine = (await request(app).post('/api/meals').set(as(me))
+      .send({ name: 'פרטית לקניות', items: [{ food_id: foods[0].id, grams: 100 }] })).body.meal;
+    expect((await request(app).post(`/api/shopping/meal/${mine.id}`).set(as(other))).status).toBe(404);
+    await request(app).delete(`/api/meals/${mine.id}`).set(as(me));
+    await request(app).delete(`/api/shopping/${item.id}`).set(as(me));
+  });
 });

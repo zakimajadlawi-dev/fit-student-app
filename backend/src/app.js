@@ -302,6 +302,74 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     res.json({ start, end, days, loggedDays: logged.size, goalDays: 4 });
   }));
 
+  // ---------- רשימת קניות ----------
+  const MAX_SHOPPING = 200;
+  const SHOP_COLS = 'id, text, done, created_at';
+
+  async function shoppingList(userId) {
+    const { rows } = await pool.query(
+      `SELECT ${SHOP_COLS} FROM shopping_items WHERE user_id = $1 ORDER BY done, created_at, id`, [userId]
+    );
+    return rows;
+  }
+
+  // מוסיף פריטים שעוד לא ברשימה (פריט שכבר מופיע ולא סומן לא נוסף שוב)
+  async function addShopping(userId, texts) {
+    const { rows } = await pool.query('SELECT count(*)::int AS n FROM shopping_items WHERE user_id = $1', [userId]);
+    if (rows[0].n + texts.length > MAX_SHOPPING) throw new HttpError(400, `רשימת הקניות מוגבלת ל-${MAX_SHOPPING} פריטים`);
+    const { rowCount } = await pool.query(
+      `INSERT INTO shopping_items (user_id, text)
+       SELECT $1, t FROM unnest($2::text[]) WITH ORDINALITY AS x(t, n)
+       WHERE NOT EXISTS (SELECT 1 FROM shopping_items s WHERE s.user_id = $1 AND s.text = x.t AND NOT s.done)
+       ORDER BY n`,
+      [userId, texts]
+    );
+    return rowCount;
+  }
+
+  app.get('/api/shopping', wrap(async (req, res) => {
+    res.json({ items: await shoppingList(req.userId) });
+  }));
+
+  app.post('/api/shopping', wrap(async (req, res) => {
+    const t = text(req.body?.text, { name: 'פריט', max: 80 });
+    const added = await addShopping(req.userId, [t]);
+    res.status(201).json({ added, items: await shoppingList(req.userId) });
+  }));
+
+  app.post('/api/shopping/meal/:id', wrap(async (req, res) => {
+    const mealId = id(req.params.id, 'ארוחה');
+    const { rows } = await pool.query(
+      'SELECT ingredients FROM meals WHERE id = $1 AND (user_id IS NULL OR user_id = $2)', [mealId, req.userId]
+    );
+    if (!rows[0]) throw new HttpError(404, 'הארוחה לא נמצאה');
+    const texts = [...new Set(String(rows[0].ingredients || '').split(/[;\n]/).map((x) => x.trim().slice(0, 80)).filter(Boolean))];
+    const added = texts.length ? await addShopping(req.userId, texts) : 0;
+    res.status(201).json({ added, items: await shoppingList(req.userId) });
+  }));
+
+  app.put('/api/shopping/:id', wrap(async (req, res) => {
+    const itemId = id(req.params.id, 'פריט');
+    if (typeof req.body?.done !== 'boolean') throw new HttpError(400, 'done: ערך לא תקין');
+    const { rowCount } = await pool.query(
+      'UPDATE shopping_items SET done = $3 WHERE id = $1 AND user_id = $2', [itemId, req.userId, req.body.done]
+    );
+    if (!rowCount) throw new HttpError(404, 'הפריט לא נמצא');
+    res.json({ items: await shoppingList(req.userId) });
+  }));
+
+  app.delete('/api/shopping/:id', wrap(async (req, res) => {
+    const itemId = id(req.params.id, 'פריט');
+    const { rowCount } = await pool.query('DELETE FROM shopping_items WHERE id = $1 AND user_id = $2', [itemId, req.userId]);
+    if (!rowCount) throw new HttpError(404, 'הפריט לא נמצא');
+    res.json({ items: await shoppingList(req.userId) });
+  }));
+
+  app.post('/api/shopping/clear-done', wrap(async (req, res) => {
+    await pool.query('DELETE FROM shopping_items WHERE user_id = $1 AND done', [req.userId]);
+    res.json({ items: await shoppingList(req.userId) });
+  }));
+
   app.post('/api/events', wrap(async (req, res) => {
     const type = oneOf(req.body?.type, ['app_open'], { name: 'סוג אירוע' });
     await pool.query('INSERT INTO events (user_id, type) VALUES ($1, $2)', [req.userId, type]);
