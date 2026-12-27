@@ -24,7 +24,7 @@ export default defineConfig({
       command: 'npm run migrate && node src/server.js',
       cwd: '../backend',
       url: `${API}/api/health`,
-      env: { DATABASE_URL: db, PORT: '4100', CORS_ORIGINS: WEB },
+      env: { DATABASE_URL: db, PORT: '4100', CORS_ORIGINS: WEB, RATE_LIMIT_PER_MINUTE: '5000' },
       reuseExistingServer: false,
       timeout: 60_000,
     },

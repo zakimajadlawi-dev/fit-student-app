@@ -308,6 +308,23 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     res.status(201).json({ entry: rows[0] });
   }));
 
+  // העתקת כל רשומות היומן מיום אחד ליום אחר (של אותו משתמש בלבד)
+  const MAX_COPY = 50;
+  app.post('/api/log/copy', wrap(async (req, res) => {
+    const b = req.body || {};
+    const from = parseDate(b.from);
+    const to = parseDate(b.to);
+    if (from === to) throw new HttpError(400, 'אי אפשר להעתיק יום לעצמו');
+    const { rows } = await pool.query(
+      `INSERT INTO log_entries (user_id, date, kind, meal_id, food_id, servings, grams, name, kcal, protein, carbs, fat)
+       SELECT user_id, $3, kind, meal_id, food_id, servings, grams, name, kcal, protein, carbs, fat
+       FROM (SELECT * FROM log_entries WHERE user_id = $1 AND date = $2 ORDER BY created_at, id LIMIT $4) src
+       RETURNING ${ENTRY_COLS}`,
+      [req.userId, from, to, MAX_COPY]
+    );
+    res.status(201).json({ entries: rows, count: rows.length });
+  }));
+
   app.delete('/api/log/:id', wrap(async (req, res) => {
     const entryId = id(req.params.id);
     const { rows } = await pool.query(

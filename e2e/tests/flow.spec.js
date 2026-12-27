@@ -168,6 +168,28 @@ test('מעקב מים: הוספה, הורדה ויעד מהפרופיל', async 
   await expect(count).toHaveText('0 מתוך 2 כוסות');
 });
 
+test('העתקת יום: מעתיק את היומן של אתמול, ואפשר לבטל', async ({ page }) => {
+  await fillProfile(page);
+  await page.getByRole('button', { name: 'יום קודם' }).click();
+  await expect(page.getByRole('heading', { name: 'היומן של אתמול' })).toBeVisible();
+  await page.getByRole('link', { name: 'בחירה מהמאגר' }).click();
+  await page.getByTestId('meal-list').locator('article').first().getByRole('button', { name: 'הוסף ליומן' }).click();
+  await expect(page.getByRole('status')).toContainText('נוסף ליומן');
+
+  await page.getByRole('link', { name: 'היום', exact: true }).click();
+  await page.getByRole('button', { name: 'יום הבא' }).click();
+  await expect(page.getByRole('heading', { name: 'היומן של היום' })).toBeVisible();
+  const list = page.getByTestId('log-list').locator('li');
+  await expect(list).toHaveCount(0);
+  await page.getByRole('button', { name: /העתקת היומן של אתמול/ }).click();
+  await expect(page.getByRole('status')).toContainText('הועתקו 1 פריטים מאתמול');
+  await expect(list).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /העתקת היומן/ })).toHaveCount(0);
+
+  await page.getByRole('status').getByRole('button', { name: 'ביטול' }).click();
+  await expect(list).toHaveCount(0);
+});
+
 test('מועדפות: סימון בכוכב, לשונית המועדפות והסרה', async ({ page }) => {
   await fillProfile(page);
   await page.getByRole('link', { name: 'ארוחות', exact: true }).click();
