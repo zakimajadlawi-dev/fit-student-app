@@ -215,3 +215,22 @@ test('מועדפות: סימון בכוכב, לשונית המועדפות וה�
   await page.getByRole('tab', { name: 'המועדפות ★' }).click();
   await expect(page.getByText('עוד אין לך מועדפות')).toBeVisible();
 });
+
+test('גרף שבועי: עמודה ליום, מעבר בין קלוריות לחלבון ומעבר ליום בלחיצה', async ({ page }) => {
+  await fillProfile(page);
+  const avg = page.getByTestId('week-average');
+  await expect(avg).toContainText('עוד אין תיעוד השבוע');
+  const chart = page.getByRole('region', { name: 'גרף שבועי' });
+  await expect(chart.getByRole('listitem')).toHaveCount(7);
+
+  await page.locator('.sugg').first().getByRole('button', { name: /הוסף/ }).click();
+  await expect(avg).toContainText('ממוצע קלוריות:');
+  await expect(avg).toContainText('יעד 2,970');
+  await chart.getByRole('tab', { name: 'חלבון' }).click();
+  await expect(avg).toContainText('ממוצע חלבון:');
+  await expect(avg).toContainText('יעד 144');
+
+  await expect(chart.locator('.wc-day.now')).toHaveCount(1);
+  await chart.locator('.wc-day:not(.now)').first().click();
+  await expect(page.getByRole('heading', { name: /^היומן של/ })).not.toHaveText('היומן של היום');
+});

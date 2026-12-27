@@ -339,15 +339,24 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     const start = weekStart(date);
     const end = addDays(start, 6);
     const { rows } = await pool.query(
-      'SELECT DISTINCT date FROM log_entries WHERE user_id=$1 AND date BETWEEN $2 AND $3',
+      `SELECT date, SUM(kcal)::float8 AS kcal, SUM(protein)::float8 AS protein
+       FROM log_entries WHERE user_id=$1 AND date BETWEEN $2 AND $3 GROUP BY date`,
       [req.userId, start, end]
     );
-    const logged = new Set(rows.map((r) => r.date));
+    const byDate = new Map(rows.map((r) => [r.date, r]));
     const days = Array.from({ length: 7 }, (_, i) => {
       const d = addDays(start, i);
-      return { date: d, logged: logged.has(d) };
+      const r = byDate.get(d);
+      return { date: d, logged: Boolean(r), kcal: r ? Math.round(r.kcal) : 0, protein: r ? Math.round(r.protein) : 0 };
     });
-    res.json({ start, end, days, loggedDays: logged.size, goalDays: 4 });
+    const targets = calcTargets(await getProfile(req.userId));
+    const logged = days.filter((d) => d.logged);
+    const avg = (k) => (logged.length ? Math.round(logged.reduce((a, d) => a + d[k], 0) / logged.length) : 0);
+    res.json({
+      start, end, days, loggedDays: logged.length, goalDays: 4,
+      targets: { kcal: targets.kcal, protein: targets.protein },
+      average: { kcal: avg('kcal'), protein: avg('protein') },
+    });
   }));
 
   // ---------- מעקב מים ----------

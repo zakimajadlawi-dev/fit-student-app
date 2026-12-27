@@ -198,3 +198,21 @@ button { cursor: pointer; }
 .fav.light.on { color: var(--mango); }
 .fav.light:hover { background: #ffffff1a; }
 .seg button { white-space: nowrap; }
+/* גרף שבועי */
+.wc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wc-head h2 { margin: 0; }
+.seg.small { margin: 0; }
+.seg.small button { min-height: 34px; padding: 0 12px; font-size: 14px; }
+.wc-plot { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; height: 170px; margin-top: 8px; padding-bottom: 22px; }
+.wc-target { position: absolute; inset-inline: 0; height: 0; border-top: 2px dashed var(--mango-d); margin-bottom: 22px; pointer-events: none; z-index: 1; }
+.wc-target span { position: absolute; inset-inline-end: 0; top: -18px; font-size: 11px; font-style: normal; color: var(--mango-d); font-weight: 700; }
+.wc-day { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; padding: 0; border: 0; background: transparent; font: inherit; }
+.wc-col { position: relative; width: 70%; max-width: 34px; height: calc(100% - 18px); display: flex; align-items: flex-end; }
+.wc-col i { display: block; width: 100%; border-radius: 6px 6px 2px 2px; background: #cfd8d3; transition: height .3s; }
+.wc-col i.under { background: #8cc9a8; }
+.wc-col i.hit { background: var(--green); }
+.wc-col i.over { background: var(--mango); }
+.wc-val { font-size: 11px; color: var(--muted); height: 16px; white-space: nowrap; }
+.wc-lbl { position: absolute; bottom: -22px; font-size: 13px; color: var(--muted); }
+.wc-day.now .wc-lbl { color: var(--green); font-weight: 700; }
+.wc-day:hover .wc-col i { filter: brightness(.95); }
