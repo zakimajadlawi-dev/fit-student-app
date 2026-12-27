@@ -68,5 +68,11 @@ export const api = {
   water: (date) => call('GET', `/api/water?${qs({ date })}`),
   setWater: (date, cups) => call('PUT', '/api/water', { date, cups }),
   favorite: (id, on) => call(on ? 'PUT' : 'DELETE', `/api/favorites/${id}`),
+  shopping: () => call('GET', '/api/shopping'),
+  addShopping: (text) => call('POST', '/api/shopping', { text }),
+  addMealToShopping: (id) => call('POST', `/api/shopping/meal/${id}`),
+  setShoppingDone: (id, done) => call('PUT', `/api/shopping/${id}`, { done }),
+  deleteShopping: (id) => call('DELETE', `/api/shopping/${id}`),
+  clearShoppingDone: () => call('POST', '/api/shopping/clear-done'),
   event: (type) => call('POST', '/api/events', { type }),
 };

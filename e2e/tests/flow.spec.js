@@ -234,3 +234,30 @@ test('גרף שבועי: עמודה ליום, מעבר בין קלוריות ל�
   await chart.locator('.wc-day:not(.now)').first().click();
   await expect(page.getByRole('heading', { name: /^היומן של/ })).not.toHaveText('היומן של היום');
 });
+
+test('רשימת קניות: מצרכים מארוחה, פריט ידני, סימון וניקוי', async ({ page }) => {
+  await fillProfile(page);
+  await page.getByRole('link', { name: 'ארוחות', exact: true }).click();
+  await page.locator('#meal-search').fill('טונה עם אורז');
+  await expect(page.getByTestId('meal-list').locator('article')).toHaveCount(1);
+  await page.getByTestId('meal-list').locator('.card-title').first().click();
+  await page.getByRole('button', { name: /הוספה לרשימת הקניות/ }).click();
+  await expect(page.getByRole('status')).toContainText('נוספו 3 מצרכים לרשימת הקניות');
+  await page.getByRole('status').getByRole('button', { name: 'לרשימה' }).click();
+
+  await expect(page.getByRole('heading', { name: /רשימת קניות/ })).toBeVisible();
+  const items = page.getByTestId('shopping-list').locator('li');
+  await expect(items).toHaveCount(3);
+  await page.locator('#shop-new').fill('חלב 1%');
+  await page.getByRole('button', { name: 'הוספה', exact: true }).click();
+  await expect(items).toHaveCount(4);
+  await expect(page.getByTestId('shopping-summary')).toHaveText('4 לקנות · 0 נקנו');
+
+  await items.filter({ hasText: 'חלב 1%' }).getByRole('checkbox').check();
+  await expect(page.getByTestId('shopping-summary')).toHaveText('3 לקנות · 1 נקנו');
+  await page.reload();
+  await expect(items).toHaveCount(4);
+  await page.getByRole('button', { name: /ניקוי 1 פריטים שנקנו/ }).click();
+  await expect(items).toHaveCount(3);
+  await expect(page.getByText('חלב 1%')).toHaveCount(0);
+});

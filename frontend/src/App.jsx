@@ -7,6 +7,7 @@ import MealDetail from './screens/MealDetail.jsx';
 import AddFood from './screens/AddFood.jsx';
 import MyMeal from './screens/MyMeal.jsx';
 import Profile from './screens/Profile.jsx';
+import Shopping from './screens/Shopping.jsx';
 
 const TABS = [
   ['today', 'היום'],
@@ -19,7 +20,7 @@ function parseHash() {
   const h = window.location.hash.replace(/^#/, '');
   const m = /^meal-(\d+)$/.exec(h);
   if (m) return { name: 'meal', id: Number(m[1]) };
-  if (['today', 'meals', 'add', 'my-meal', 'profile'].includes(h)) return { name: h };
+  if (['today', 'meals', 'add', 'my-meal', 'profile', 'shopping'].includes(h)) return { name: h };
   return { name: '' };
 }
 
@@ -51,9 +52,9 @@ export default function App() {
     api.event('app_open').catch(() => {});
   }, [loadProfile]);
 
-  const showToast = useCallback((message, undo) => {
+  const showToast = useCallback((message, undo, actionLabel = 'ביטול') => {
     clearTimeout(toastTimer.current);
-    setToast({ message, undo });
+    setToast({ message, undo, actionLabel });
     toastTimer.current = setTimeout(() => setToast(null), undo ? 6000 : 3000);
   }, []);
 
@@ -61,7 +62,7 @@ export default function App() {
 
   const complete = Boolean(profile?.age && profile?.height_cm && profile?.weight_kg && profile?.goal);
   const name = route.name || (profile && !complete ? 'profile' : 'today');
-  const active = name === 'meal' || name === 'my-meal' ? 'meals' : name;
+  const active = name === 'meal' || name === 'my-meal' || name === 'shopping' ? 'meals' : name;
 
   const ctx = { date, setDate, profile, targets, setProfile, setTargets, showToast, version, changed };
 
@@ -80,6 +81,7 @@ export default function App() {
   else if (name === 'meal') screen = <MealDetail {...ctx} id={route.id} />;
   else if (name === 'add') screen = <AddFood {...ctx} />;
   else if (name === 'my-meal') screen = <MyMeal {...ctx} />;
+  else if (name === 'shopping') screen = <Shopping {...ctx} />;
   else if (name === 'profile') screen = <Profile {...ctx} firstTime={!complete} />;
   else screen = <Today {...ctx} />;
 
@@ -102,7 +104,7 @@ export default function App() {
           <>
             <span>{toast.message}</span>
             {toast.undo && (
-              <button onClick={() => { toast.undo(); setToast(null); }}>ביטול</button>
+              <button onClick={() => { toast.undo(); setToast(null); }}>{toast.actionLabel}</button>
             )}
           </>
         )}

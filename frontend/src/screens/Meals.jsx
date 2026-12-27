@@ -44,7 +44,10 @@ export default function Meals({ date, profile, showToast, version, changed }) {
 
   return (
     <div className="wrap pad">
-      <h1>ארוחות</h1>
+      <div className="title-row">
+        <h1>ארוחות</h1>
+        <a className="btn ghost small" href="#shopping">🛒 רשימת קניות</a>
+      </div>
       <div className="seg" role="tablist" aria-label="מאגר">
         <button role="tab" aria-selected={scope === 'all'} onClick={() => setScope('all')}>המאגר</button>
         <button role="tab" aria-selected={scope === 'mine'} onClick={() => setScope('mine')}>הארוחות שלי</button>
