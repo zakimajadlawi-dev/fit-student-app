@@ -64,5 +64,6 @@ export const api = {
   addLog: (e) => call('POST', '/api/log', e),
   deleteLog: (id) => call('DELETE', `/api/log/${id}`),
   week: (date) => call('GET', `/api/summary/week?${qs({ date })}`),
+  favorite: (id, on) => call(on ? 'PUT' : 'DELETE', `/api/favorites/${id}`),
   event: (type) => call('POST', '/api/events', { type }),
 };

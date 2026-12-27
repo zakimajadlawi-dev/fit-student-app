@@ -142,3 +142,29 @@ test('אין גלילה אופקית באף מסך', async ({ page }) => {
     expect(sw, `מסך ${hash}`).toBeLessThanOrEqual(iw);
   }
 });
+
+test('מועדפות: סימון בכוכב, לשונית המועדפות והסרה', async ({ page }) => {
+  await fillProfile(page);
+  await page.getByRole('link', { name: 'ארוחות', exact: true }).click();
+  await page.locator('#meal-search').fill('טונה עם אורז');
+  await expect(page.getByTestId('meal-list').locator('article')).toHaveCount(1);
+  const card = page.getByTestId('meal-list').locator('article').first();
+  await expect(card).toContainText('טונה עם אורז ותירס');
+  await card.getByRole('button', { name: /הוספת .* למועדפות/ }).click();
+  await expect(page.getByRole('status')).toContainText('נוסף למועדפות');
+  await page.locator('#meal-search').fill('');
+
+  await page.getByRole('tab', { name: 'המועדפות ★' }).click();
+  const cards = page.getByTestId('meal-list').locator('article');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('טונה עם אורז ותירס');
+
+  await cards.first().locator('.card-title').click();
+  await expect(page.getByRole('button', { name: /הסרת .* מהמועדפות/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /הסרת .* מהמועדפות/ }).click();
+  await expect(page.getByRole('button', { name: /הוספת .* למועדפות/ })).toBeVisible();
+
+  await page.goto('/#meals');
+  await page.getByRole('tab', { name: 'המועדפות ★' }).click();
+  await expect(page.getByText('עוד אין לך מועדפות')).toBeVisible();
+});

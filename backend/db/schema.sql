@@ -69,3 +69,11 @@ CREATE TABLE IF NOT EXISTS events (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS events_user_type ON events (user_id, type, created_at);
+
+-- ארוחות מועדפות: כל משתמש מסמן ארוחות מהמאגר או משלו
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  meal_id     INTEGER NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, meal_id)
+);

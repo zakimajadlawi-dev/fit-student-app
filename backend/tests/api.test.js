@@ -190,4 +190,36 @@ run('API', () => {
     expect((await request(app).post('/api/events').set(as(me)).send({ type: 'app_open' })).status).toBe(204);
     expect((await request(app).post('/api/events').set(as(me)).send({ type: 'hack' })).status).toBe(400);
   });
+
+  it('מועדפות: הוספה, סימון ברשימה ובפרטים, סינון והסרה', async () => {
+    const meals = (await request(app).get(`/api/meals?date=${DATE}`).set(as(me))).body.meals;
+    const [a, b] = meals;
+    expect(a.favorite).toBe(false);
+    expect((await request(app).put(`/api/favorites/${a.id}`).set(as(me))).status).toBe(200);
+    expect((await request(app).put(`/api/favorites/${a.id}`).set(as(me))).status).toBe(200); // פעמיים זה בסדר
+    await request(app).put(`/api/favorites/${b.id}`).set(as(me));
+    let fav = (await request(app).get(`/api/meals?date=${DATE}&scope=fav`).set(as(me))).body.meals;
+    expect(fav.map((m) => m.id).sort()).toEqual([a.id, b.id].sort());
+    expect(fav.every((m) => m.favorite)).toBe(true);
+    expect((await request(app).get(`/api/meals/${a.id}`).set(as(me))).body.meal.favorite).toBe(true);
+    await request(app).delete(`/api/favorites/${b.id}`).set(as(me));
+    fav = (await request(app).get(`/api/meals?date=${DATE}&scope=fav`).set(as(me))).body.meals;
+    expect(fav.map((m) => m.id)).toEqual([a.id]);
+    await request(app).delete(`/api/favorites/${a.id}`).set(as(me));
+  });
+
+  it('מועדפות: בידוד בין משתמשים ואי אפשר לסמן ארוחה פרטית של אחר', async () => {
+    const meals = (await request(app).get(`/api/meals?date=${DATE}`).set(as(me))).body.meals;
+    await request(app).put(`/api/favorites/${meals[0].id}`).set(as(me));
+    expect((await request(app).get(`/api/meals?date=${DATE}&scope=fav`).set(as(other))).body.meals).toHaveLength(0);
+    const foods = (await request(app).get('/api/foods').set(as(me))).body.foods;
+    const mine = (await request(app).post('/api/meals').set(as(me))
+      .send({ name: 'פרטית', items: [{ food_id: foods[0].id, grams: 100 }] })).body.meal;
+    expect((await request(app).put(`/api/favorites/${mine.id}`).set(as(other))).status).toBe(404);
+    expect((await request(app).put('/api/favorites/999999').set(as(me))).status).toBe(404);
+    expect((await request(app).put('/api/favorites/abc').set(as(me))).status).toBe(400);
+    expect((await request(app).get(`/api/meals?date=${DATE}&scope=evil`).set(as(me))).status).toBe(400);
+    await request(app).delete(`/api/meals/${mine.id}`).set(as(me));
+    await request(app).delete(`/api/favorites/${meals[0].id}`).set(as(me));
+  });
 });
