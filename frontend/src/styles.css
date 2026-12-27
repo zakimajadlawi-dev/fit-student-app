@@ -186,3 +186,6 @@ button { cursor: pointer; }
 .water-btns button { width: 48px; height: 48px; border-radius: 50%; border: 2px solid #5aa9d6; background: #fff; color: #1f6f99; font-size: 24px; line-height: 1; }
 .water-btns button.add { background: #1f6f99; border-color: #1f6f99; color: #fff; }
 .water-btns button:disabled { opacity: .4; cursor: default; }
+
+/* העתקת יום */
+.copy-day { margin-top: 10px; }

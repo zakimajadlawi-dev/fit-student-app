@@ -62,6 +62,7 @@ export const api = {
   suggestions: (date) => call('GET', `/api/suggestions?${qs({ date })}`),
   log: (date) => call('GET', `/api/log?${qs({ date })}`),
   addLog: (e) => call('POST', '/api/log', e),
+  copyDay: (from, to) => call('POST', '/api/log/copy', { from, to }),
   deleteLog: (id) => call('DELETE', `/api/log/${id}`),
   week: (date) => call('GET', `/api/summary/week?${qs({ date })}`),
   water: (date) => call('GET', `/api/water?${qs({ date })}`),

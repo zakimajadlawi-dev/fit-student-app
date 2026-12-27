@@ -214,4 +214,30 @@ run('API', () => {
     expect((await request(app).put('/api/water').set(as(me)).send({ date: 'bad', cups: 1 })).status).toBe(400);
     expect((await request(app).get(`/api/water?date=${DATE}`).set(as(other))).body.cups).toBe(0);
   });
+
+  it('העתקת יום: מעתיק את כל הרשומות ליום היעד בלי לגעת במקור', async () => {
+    const src = (await request(app).get(`/api/log?date=${DATE}`).set(as(me))).body.entries;
+    expect(src.length).toBeGreaterThan(0);
+    const to = '2026-12-25';
+    const r = await request(app).post('/api/log/copy').set(as(me)).send({ from: DATE, to });
+    expect(r.status).toBe(201);
+    expect(r.body.count).toBe(src.length);
+    const copied = (await request(app).get(`/api/log?date=${to}`).set(as(me))).body.entries;
+    expect(copied.map((e) => e.name).sort()).toEqual(src.map((e) => e.name).sort());
+    expect(copied.every((e) => e.date === to)).toBe(true);
+    expect((await request(app).get(`/api/log?date=${DATE}`).set(as(me))).body.entries).toHaveLength(src.length);
+    for (const e of copied) await request(app).delete(`/api/log/${e.id}`).set(as(me));
+  });
+
+  it('העתקת יום: יום ריק, אימות קלט ובידוד בין משתמשים', async () => {
+    const empty = await request(app).post('/api/log/copy').set(as(me)).send({ from: '2026-01-01', to: '2026-01-02' });
+    expect(empty.status).toBe(201);
+    expect(empty.body.count).toBe(0);
+    const theirs = await request(app).post('/api/log/copy').set(as(other)).send({ from: DATE, to: '2026-12-26' });
+    expect(theirs.body.count).toBe(0);
+    expect((await request(app).get('/api/log?date=2026-12-26').set(as(me))).body.entries).toHaveLength(0);
+    expect((await request(app).post('/api/log/copy').set(as(me)).send({ from: DATE, to: DATE })).status).toBe(400);
+    expect((await request(app).post('/api/log/copy').set(as(me)).send({ from: 'x', to: DATE })).status).toBe(400);
+    expect((await request(app).post('/api/log/copy').set(as(me)).send({ from: DATE })).status).toBe(400);
+  });
 });
