@@ -231,4 +231,62 @@ run('API', () => {
     expect((await request(app).put('/api/water').set(as(me)).send({ date: 'bad', cups: 1 })).status).toBe(400);
     expect((await request(app).get(`/api/water?date=${DATE}`).set(as(other))).body.cups).toBe(0);
   });
+
+  it('העתקת יום: מעתיק את כל הרשומות ליום היעד בלי לגעת במקור', async () => {
+    const src = (await request(app).get(`/api/log?date=${DATE}`).set(as(me))).body.entries;
+    expect(src.length).toBeGreaterThan(0);
+    const to = '2026-12-25';
+    const r = await request(app).post('/api/log/copy').set(as(me)).send({ from: DATE, to });
+    expect(r.status).toBe(201);
+    expect(r.body.count).toBe(src.length);
+    const copied = (await request(app).get(`/api/log?date=${to}`).set(as(me))).body.entries;
+    expect(copied.map((e) => e.name).sort()).toEqual(src.map((e) => e.name).sort());
+    expect(copied.every((e) => e.date === to)).toBe(true);
+    expect((await request(app).get(`/api/log?date=${DATE}`).set(as(me))).body.entries).toHaveLength(src.length);
+    for (const e of copied) await request(app).delete(`/api/log/${e.id}`).set(as(me));
+  });
+
+  it('העתקת יום: יום ריק, אימות קלט ובידוד בין משתמשים', async () => {
+    const empty = await request(app).post('/api/log/copy').set(as(me)).send({ from: '2026-01-01', to: '2026-01-02' });
+    expect(empty.status).toBe(201);
+    expect(empty.body.count).toBe(0);
+    const theirs = await request(app).post('/api/log/copy').set(as(other)).send({ from: DATE, to: '2026-12-26' });
+    expect(theirs.body.count).toBe(0);
+    expect((await request(app).get('/api/log?date=2026-12-26').set(as(me))).body.entries).toHaveLength(0);
+    expect((await request(app).post('/api/log/copy').set(as(me)).send({ from: DATE, to: DATE })).status).toBe(400);
+    expect((await request(app).post('/api/log/copy').set(as(me)).send({ from: 'x', to: DATE })).status).toBe(400);
+    expect((await request(app).post('/api/log/copy').set(as(me)).send({ from: DATE })).status).toBe(400);
+  });
+
+  it('מועדפות: הוספה, סימון ברשימה ובפרטים, סינון והסרה', async () => {
+    const meals = (await request(app).get(`/api/meals?date=${DATE}`).set(as(me))).body.meals;
+    const [a, b] = meals;
+    expect(a.favorite).toBe(false);
+    expect((await request(app).put(`/api/favorites/${a.id}`).set(as(me))).status).toBe(200);
+    expect((await request(app).put(`/api/favorites/${a.id}`).set(as(me))).status).toBe(200); // פעמיים זה בסדר
+    await request(app).put(`/api/favorites/${b.id}`).set(as(me));
+    let fav = (await request(app).get(`/api/meals?date=${DATE}&scope=fav`).set(as(me))).body.meals;
+    expect(fav.map((m) => m.id).sort()).toEqual([a.id, b.id].sort());
+    expect(fav.every((m) => m.favorite)).toBe(true);
+    expect((await request(app).get(`/api/meals/${a.id}`).set(as(me))).body.meal.favorite).toBe(true);
+    await request(app).delete(`/api/favorites/${b.id}`).set(as(me));
+    fav = (await request(app).get(`/api/meals?date=${DATE}&scope=fav`).set(as(me))).body.meals;
+    expect(fav.map((m) => m.id)).toEqual([a.id]);
+    await request(app).delete(`/api/favorites/${a.id}`).set(as(me));
+  });
+
+  it('מועדפות: בידוד בין משתמשים ואי אפשר לסמן ארוחה פרטית של אחר', async () => {
+    const meals = (await request(app).get(`/api/meals?date=${DATE}`).set(as(me))).body.meals;
+    await request(app).put(`/api/favorites/${meals[0].id}`).set(as(me));
+    expect((await request(app).get(`/api/meals?date=${DATE}&scope=fav`).set(as(other))).body.meals).toHaveLength(0);
+    const foods = (await request(app).get('/api/foods').set(as(me))).body.foods;
+    const mine = (await request(app).post('/api/meals').set(as(me))
+      .send({ name: 'פרטית', items: [{ food_id: foods[0].id, grams: 100 }] })).body.meal;
+    expect((await request(app).put(`/api/favorites/${mine.id}`).set(as(other))).status).toBe(404);
+    expect((await request(app).put('/api/favorites/999999').set(as(me))).status).toBe(404);
+    expect((await request(app).put('/api/favorites/abc').set(as(me))).status).toBe(400);
+    expect((await request(app).get(`/api/meals?date=${DATE}&scope=evil`).set(as(me))).status).toBe(400);
+    await request(app).delete(`/api/meals/${mine.id}`).set(as(me));
+    await request(app).delete(`/api/favorites/${meals[0].id}`).set(as(me));
+  });
 });

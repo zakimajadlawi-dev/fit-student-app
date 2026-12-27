@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { MacroGrid, Chips, fmt } from '../components.jsx';
+import FavoriteButton from './FavoriteButton.jsx';
 
 const GOALS = [['bulk', 'עלייה במסה'], ['cut', 'חיטוב'], ['keep', 'שמירה']];
 const TIMES = [[5, "5 דק'"], [15, "15 דק'"], [30, "30 דק'"]];
@@ -47,6 +48,7 @@ export default function Meals({ date, profile, showToast, version, changed }) {
       <div className="seg" role="tablist" aria-label="מאגר">
         <button role="tab" aria-selected={scope === 'all'} onClick={() => setScope('all')}>המאגר</button>
         <button role="tab" aria-selected={scope === 'mine'} onClick={() => setScope('mine')}>הארוחות שלי</button>
+        <button role="tab" aria-selected={scope === 'fav'} onClick={() => setScope('fav')}>המועדפות ★</button>
       </div>
       <div className="filters">
         <label className="field">חיפוש
@@ -61,12 +63,17 @@ export default function Meals({ date, profile, showToast, version, changed }) {
       {error && <p className="error">{error}</p>}
       {!meals && !error && <p className="muted" aria-busy="true">טוען…</p>}
       {meals && (
-        <p className="muted">{meals.length ? `${meals.length} ארוחות · ממוינות לפי מה שנשאר לך היום` : (scope === 'mine' ? 'עוד אין לך ארוחות משלך.' : 'אין ארוחות שמתאימות לסינון. נסה להרחיב זמן או תקציב.')}</p>
+        <p className="muted">{meals.length ? `${meals.length} ארוחות · ממוינות לפי מה שנשאר לך היום` : (scope === 'mine' ? 'עוד אין לך ארוחות משלך.' : scope === 'fav' ? 'עוד אין לך מועדפות. לחץ על ☆ ליד ארוחה כדי לשמור אותה כאן.' : 'אין ארוחות שמתאימות לסינון. נסה להרחיב זמן או תקציב.')}</p>
       )}
       <div className="cards" data-testid="meal-list">
         {meals?.map((m) => (
           <article className="card" key={m.id}>
-            <a className="card-title" href={`#meal-${m.id}`}>{m.name}</a>
+            <div className="card-head">
+              <a className="card-title" href={`#meal-${m.id}`}>{m.name}</a>
+              <FavoriteButton meal={m} showToast={showToast} onChange={(on) => setMeals((xs) => (
+                scope === 'fav' && !on ? xs.filter((x) => x.id !== m.id) : xs.map((x) => (x.id === m.id ? { ...x, favorite: on } : x))
+              ))} />
+            </div>
             <div className="tags">
               {m.fitsToday && <span className="fit">מתאים להיום</span>}
               <span>{m.prep_minutes} דק'</span>

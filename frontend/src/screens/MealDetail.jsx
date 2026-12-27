@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { MacroGrid, MacroBar, Stepper, fmt } from '../components.jsx';
 import { go } from '../nav.js';
+import FavoriteButton from './FavoriteButton.jsx';
 
 export default function MealDetail({ id, date, showToast, changed, version }) {
   const [meal, setMeal] = useState(null);
@@ -38,7 +39,10 @@ export default function MealDetail({ id, date, showToast, changed, version }) {
       <section className="detail-head">
         <div className="wrap">
           <a href="#meals" className="back">‹ חזרה לארוחות</a>
-          <h1>{meal.name}</h1>
+          <div className="card-head">
+            <h1>{meal.name}</h1>
+            <FavoriteButton meal={meal} light showToast={showToast} onChange={(on) => setMeal((m) => ({ ...m, favorite: on }))} />
+          </div>
           <div className="tags dark">
             <span>{meal.prep_minutes} דק'</span>
             <span>₪{fmt(meal.cost_ils)} למנה</span>

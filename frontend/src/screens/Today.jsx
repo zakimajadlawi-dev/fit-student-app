@@ -30,6 +30,19 @@ export default function Today({ date, setDate, showToast, version, changed }) {
     } catch (e) { showToast(e.message); }
   }
 
+  async function copyPrevDay() {
+    const from = shiftKey(date, -1);
+    try {
+      const { entries: copied, count } = await api.copyDay(from, date);
+      if (!count) { showToast(`אין מה להעתיק: היומן של ${dayLabel(from)} ריק`); return; }
+      changed();
+      showToast(`הועתקו ${count} פריטים מ${dayLabel(from)}`, async () => {
+        await Promise.all(copied.map((c) => api.deleteLog(c.id)));
+        changed();
+      });
+    } catch (e) { showToast(e.message); }
+  }
+
   async function remove(e) {
     try {
       await api.deleteLog(e.id);
@@ -128,6 +141,11 @@ export default function Today({ date, setDate, showToast, version, changed }) {
           <a className="btn" href="#meals">בחירה מהמאגר</a>
           <a className="btn ghost" href="#add">הזנת מזון וכמות</a>
         </div>
+        {entries.length === 0 && (
+          <button type="button" className="btn ghost wide copy-day" onClick={copyPrevDay}>
+            ⟲ העתקת היומן של {dayLabel(shiftKey(date, -1))}
+          </button>
+        )}
       </section>
     </>
   );

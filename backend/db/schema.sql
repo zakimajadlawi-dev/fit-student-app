@@ -78,3 +78,11 @@ CREATE TABLE IF NOT EXISTS water_logs (
   cups     SMALLINT NOT NULL DEFAULT 0 CHECK (cups BETWEEN 0 AND 30),
   PRIMARY KEY (user_id, date)
 );
+
+-- ארוחות מועדפות: כל משתמש מסמן ארוחות מהמאגר או משלו
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  meal_id     INTEGER NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, meal_id)
+);

@@ -63,6 +63,11 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     return rows;
   }
 
+  async function favoriteIds(userId) {
+    const { rows } = await pool.query('SELECT meal_id FROM favorites WHERE user_id = $1', [userId]);
+    return new Set(rows.map((r) => r.meal_id));
+  }
+
   async function rankedMeals(userId, date, filters = {}) {
     const profile = await getProfile(userId);
     const targets = calcTargets(profile);
@@ -70,6 +75,7 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     const goal = filters.goal || profile.goal || 'keep';
     const params = [userId];
     let where = filters.scope === 'mine' ? 'user_id = $1' : '(user_id IS NULL OR user_id = $1)';
+    if (filters.scope === 'fav') where += ' AND id IN (SELECT meal_id FROM favorites WHERE user_id = $1)';
     if (filters.maxMinutes) { params.push(filters.maxMinutes); where += ` AND prep_minutes <= $${params.length}`; }
     if (filters.maxCost) { params.push(filters.maxCost); where += ` AND cost_ils <= $${params.length}`; }
     if (filters.q) {
@@ -77,9 +83,10 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
       where += ` AND (name ILIKE $${params.length} OR ingredients ILIKE $${params.length} OR array_to_string(tags, ' ') ILIKE $${params.length})`;
     }
     const { rows } = await pool.query(`SELECT ${MEAL_COLS} FROM meals WHERE ${where}`, params);
+    const favs = await favoriteIds(userId);
     const list = rows
       .filter((m) => !filters.goal || matchesGoal(m, goal) || m.user_id === userId)
-      .map((m) => ({ ...publicMeal(m, userId), score: Math.round(fitScore(m, targets, totals, goal) * 100) / 100 }))
+      .map((m) => ({ ...publicMeal(m, userId), favorite: favs.has(m.id), score: Math.round(fitScore(m, targets, totals, goal) * 100) / 100 }))
       .sort((a, b) => b.score - a.score);
     const top = new Set(list.slice(0, 3).map((m) => m.id));
     return { meals: list.map((m) => ({ ...m, fitsToday: top.has(m.id) })), targets, totals };
@@ -142,7 +149,7 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
       maxMinutes: num(req.query.maxMinutes, { min: 1, max: 600, name: 'זמן הכנה', optional: true }),
       maxCost: num(req.query.maxCost, { min: 1, max: 1000, name: 'תקציב', optional: true }),
       q: text(req.query.q, { name: 'חיפוש', max: 50, optional: true }),
-      scope: oneOf(req.query.scope, ['all', 'mine'], { name: 'מאגר', optional: true }) || 'all',
+      scope: oneOf(req.query.scope, ['all', 'mine', 'fav'], { name: 'מאגר', optional: true }) || 'all',
     };
     const { meals } = await rankedMeals(req.userId, date, filters);
     res.json({ meals });
@@ -155,7 +162,30 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
       [mealId, req.userId]
     );
     if (!rows[0]) throw new HttpError(404, 'הארוחה לא נמצאה');
-    res.json({ meal: publicMeal(rows[0], req.userId) });
+    const favs = await favoriteIds(req.userId);
+    res.json({ meal: { ...publicMeal(rows[0], req.userId), favorite: favs.has(rows[0].id) } });
+  }));
+
+  // ---------- מועדפות ----------
+  app.put('/api/favorites/:id', wrap(async (req, res) => {
+    const mealId = id(req.params.id);
+    const { rowCount } = await pool.query(
+      `INSERT INTO favorites (user_id, meal_id)
+       SELECT $1, id FROM meals WHERE id = $2 AND (user_id IS NULL OR user_id = $1)
+       ON CONFLICT (user_id, meal_id) DO NOTHING`,
+      [req.userId, mealId]
+    );
+    if (!rowCount) {
+      const { rows } = await pool.query('SELECT 1 FROM favorites WHERE user_id = $1 AND meal_id = $2', [req.userId, mealId]);
+      if (!rows[0]) throw new HttpError(404, 'הארוחה לא נמצאה');
+    }
+    res.json({ meal_id: mealId, favorite: true });
+  }));
+
+  app.delete('/api/favorites/:id', wrap(async (req, res) => {
+    const mealId = id(req.params.id);
+    await pool.query('DELETE FROM favorites WHERE user_id = $1 AND meal_id = $2', [req.userId, mealId]);
+    res.json({ meal_id: mealId, favorite: false });
   }));
 
   async function buildUserMeal(body) {
@@ -276,6 +306,23 @@ export function createApp({ pool, corsOrigins = [], rateLimitPerMinute = 300 } =
     const eventType = b.fromSuggestion === true ? 'suggestion_added' : kind === 'meal' ? 'meal_added' : 'food_added';
     await pool.query('INSERT INTO events (user_id, type) VALUES ($1, $2)', [req.userId, eventType]);
     res.status(201).json({ entry: rows[0] });
+  }));
+
+  // העתקת כל רשומות היומן מיום אחד ליום אחר (של אותו משתמש בלבד)
+  const MAX_COPY = 50;
+  app.post('/api/log/copy', wrap(async (req, res) => {
+    const b = req.body || {};
+    const from = parseDate(b.from);
+    const to = parseDate(b.to);
+    if (from === to) throw new HttpError(400, 'אי אפשר להעתיק יום לעצמו');
+    const { rows } = await pool.query(
+      `INSERT INTO log_entries (user_id, date, kind, meal_id, food_id, servings, grams, name, kcal, protein, carbs, fat)
+       SELECT user_id, $3, kind, meal_id, food_id, servings, grams, name, kcal, protein, carbs, fat
+       FROM (SELECT * FROM log_entries WHERE user_id = $1 AND date = $2 ORDER BY created_at, id LIMIT $4) src
+       RETURNING ${ENTRY_COLS}`,
+      [req.userId, from, to, MAX_COPY]
+    );
+    res.status(201).json({ entries: rows, count: rows.length });
   }));
 
   app.delete('/api/log/:id', wrap(async (req, res) => {

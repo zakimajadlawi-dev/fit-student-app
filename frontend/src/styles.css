@@ -186,6 +186,18 @@ button { cursor: pointer; }
 .water-btns button { width: 48px; height: 48px; border-radius: 50%; border: 2px solid #5aa9d6; background: #fff; color: #1f6f99; font-size: 24px; line-height: 1; }
 .water-btns button.add { background: #1f6f99; border-color: #1f6f99; color: #fff; }
 .water-btns button:disabled { opacity: .4; cursor: default; }
+
+/* העתקת יום */
+.copy-day { margin-top: 10px; }
+/* מועדפות */
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.fav { flex: none; width: 44px; height: 44px; margin: -8px -8px 0 0; border: 0; border-radius: 50%; background: transparent; font-size: 26px; line-height: 1; color: #9aa7a0; }
+.fav:hover { background: #fff3d6; }
+.fav.on { color: var(--mango-d); }
+.fav.light { color: #d4eadf; }
+.fav.light.on { color: var(--mango); }
+.fav.light:hover { background: #ffffff1a; }
+.seg button { white-space: nowrap; }
 /* גרף שבועי */
 .wc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wc-head h2 { margin: 0; }
