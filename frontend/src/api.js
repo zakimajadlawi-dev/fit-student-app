@@ -67,5 +67,6 @@ export const api = {
   week: (date) => call('GET', `/api/summary/week?${qs({ date })}`),
   water: (date) => call('GET', `/api/water?${qs({ date })}`),
   setWater: (date, cups) => call('PUT', '/api/water', { date, cups }),
+  favorite: (id, on) => call(on ? 'PUT' : 'DELETE', `/api/favorites/${id}`),
   event: (type) => call('POST', '/api/events', { type }),
 };
